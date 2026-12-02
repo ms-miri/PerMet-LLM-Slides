@@ -1,0 +1,2462 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>شناسایی خودکار استعاره به کمک مدل‌های زبانی بزرگ</title>
+
+<!-- ===========================================
+     FONTS (bundled locally in fonts/ so the deck works offline)
+     Vazirmatn: Persian text · Inter: Latin terms · JetBrains Mono: code
+     Keep the fonts/ folder next to this file.
+     =========================================== -->
+<link rel="stylesheet" href="fonts/fonts.css">
+
+<style>
+/* ===========================================
+   CSS CUSTOM PROPERTIES (THEME)
+   Academic palette: deep navy ink on warm-white paper,
+   burgundy (--fire) as the strong accent, muted gold (--pink) as the
+   soft highlight, slate teal (--moss) as the helper colour.
+   (Variable names are kept from the first version of the deck.)
+   Change these to re-colour the whole deck.
+   =========================================== */
+:root {
+    --paper: #F6F5F1;          /* cream paper background */
+    --paper-hi: #FFFFFF;       /* card surface */
+    --paper-lo: #EBE8E0;       /* recessed surface */
+    --ink: #14243B;            /* indigo text + titles */
+    --ink-2: #3F5068;
+    --ink-3: #7B8796;
+    --pink: #D4B47A;           /* accent 1: cherry blossom */
+    --pink-lo: #F2E8D3;
+    --pink-ink: #8A6A2B;
+    --fire: #8B2635;           /* accent 2: fire orange */
+    --fire-lo: #F1DEDF;
+    --fire-ink: #7A1F2B;
+    --moss: #3E6E73;           /* helper: moss green */
+    --moss-lo: #DCE7E6;
+    --moss-ink: #2F5357;
+    --line: rgba(20, 36, 59, .15);
+    --line-2: rgba(20, 36, 59, .32);
+
+    /* metaphor-type colours (used on slides 7, 12, 13, 14, 15) */
+    --t-ind: var(--fire);
+    --t-dir: var(--pink);
+    --t-impl: var(--moss);
+    --t-flag: var(--ink);
+
+    --fa: 'Vazirmatn', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+    --en: 'Inter', 'Vazirmatn', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --stage-bg: #0E1A2B;
+    --slide-bg: var(--paper);
+    --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES (viewport-base.css, in full)
+   =========================================== */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+    .deck-controls {
+        display: none !important;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* ===========================================
+   SLIDE SURFACE: cream paper with a faint washi grain
+   =========================================== */
+.slide {
+    font-family: var(--fa);
+    color: var(--ink);
+    font-size: 24px;
+    line-height: 1.75;
+    background:
+        radial-gradient(ellipse 80% 70% at 50% 45%, rgba(255, 255, 255, .55), transparent 70%),
+        var(--paper);
+}
+.slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .06;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .33  0 0 0 0 .18  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+.slide > * { position: relative; }
+
+/* Latin terms inside Persian sentences */
+bdi, .en { font-family: var(--en); unicode-bidi: isolate; }
+.en[dir="ltr"] { white-space: nowrap; }   /* keep "F1 = 0.629" on one line */
+.mono { font-family: var(--mono); direction: ltr; unicode-bidi: isolate; }
+b, strong { font-weight: 700; }
+
+/* ===========================================
+   SLIDE HEADER + BODY + PAGE SEAL
+   =========================================== */
+.hd {
+    position: absolute;
+    top: 52px; right: 96px; left: 96px;
+    display: flex; align-items: center; gap: 30px;
+}
+.hd h2 {
+    font-size: 54px; font-weight: 800; line-height: 1.35;
+    color: var(--ink); white-space: nowrap;
+    display: block;              /* not flex: flex would split mixed Persian/Latin runs */
+}
+/* thin burgundy rule before every title */
+.hd h2::before {
+    content: ''; display: inline-block; width: 7px; height: 46px;
+    margin-left: 24px; vertical-align: middle;
+    background: var(--fire);
+    border-radius: 2px;
+    transform: translateY(-4px);
+}
+/* charts are authored left-to-right (they reproduce English figures) */
+.chartbox svg, .p2 svg, #implSvg { direction: ltr; }
+.hd::after {
+    content: ''; flex: 1; height: 2px; margin-top: 10px;
+    background: linear-gradient(to left, var(--line-2), transparent);
+}
+.body {
+    position: absolute !important;
+    top: 168px; right: 96px; left: 96px; bottom: 92px;
+    height: auto !important;   /* layout classes below may say height:100%; the body box stays inside its insets */
+}
+/* page number as a hanko-style seal (added by JS) */
+.seal {
+    position: absolute !important; left: 64px; bottom: 30px;
+    width: 46px; height: 46px; border-radius: 7px;
+    display: grid; place-items: center;
+    background: var(--fire); color: var(--paper);
+    font: 700 22px/1 var(--fa);
+    box-shadow: inset 0 0 0 3px var(--fire), inset 0 0 0 4.5px rgba(246, 245, 241, .8);
+}
+
+/* ===========================================
+   SHARED COMPONENTS
+   =========================================== */
+.card {
+    background: rgba(255, 255, 255, .9);
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 30px;
+}
+.card h3 { font-size: 27px; font-weight: 800; line-height: 1.5; margin-bottom: 8px; }
+.muted { color: var(--ink-2); }
+.small { font-size: 20px; line-height: 1.7; }
+.xs { font-size: 18px; line-height: 1.6; }
+.chip {
+    display: inline-block;
+    padding: 4px 18px; border-radius: 999px;
+    border: 1.5px solid var(--line-2);
+    background: var(--paper-hi);
+    font-size: 21px; line-height: 1.6; white-space: nowrap;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 12px 12px; align-items: center; }
+.badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 2px 14px; border-radius: 8px;
+    font-size: 18px; font-weight: 700;
+    background: var(--fire); color: #fff;
+}
+mark {
+    color: inherit; padding: 0 3px;
+    background: linear-gradient(transparent 52%, var(--pink) 52%);
+}
+.hl-fire { background: linear-gradient(transparent 55%, var(--fire-lo) 55%); padding: 0 3px; }
+.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ic-badge {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: grid; place-items: center; flex: none;
+    background: var(--pink-lo); color: var(--ink);
+    font-size: 34px;
+}
+.num-badge {
+    width: 44px; height: 44px; border-radius: 50%; flex: none;
+    display: inline-grid; place-items: center;
+    background: var(--ink); color: var(--paper);
+    font-weight: 800; font-size: 22px; line-height: 1;
+}
+/* metric cards (F1 / MCC / κ stay in Latin digits) */
+.metric { background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 18px; }
+.metric .k { font-size: 19.5px; color: var(--ink-2); line-height: 1.5; }
+.metric .v { font: 700 35px/1.25 var(--en); direction: ltr; text-align: right; color: var(--ink); }
+.metric .v small { font-size: 21px; font-weight: 500; color: var(--ink-2); }
+.metric.hot { background: var(--ink); border-color: var(--ink); }
+.metric.hot .k { color: rgba(246, 245, 241, .75); }
+.metric.hot .v, .metric.hot .v small { color: var(--paper); }
+/* metaphor-type tokens */
+.t-ind { color: var(--fire-ink); font-weight: 700; background: linear-gradient(transparent 58%, rgba(139, 38, 53, .22) 58%); }
+.t-dir { color: var(--pink-ink); font-weight: 700; background: linear-gradient(transparent 58%, rgba(212, 180, 122, .45) 58%); }
+.t-impl { color: var(--moss-ink); font-weight: 700; background: linear-gradient(transparent 58%, rgba(62, 110, 115, .25) 58%); }
+.typechip { display: inline-block; padding: 2px 14px; border-radius: 8px; font-weight: 700; font-size: 20px; }
+.typechip.ind { background: var(--fire); color: #fff; }
+.typechip.dir { background: var(--pink); color: var(--ink); }
+.typechip.impl { background: var(--moss); color: #fff; }
+.typechip.flag { background: var(--ink); color: var(--paper); }
+/* left-pointing arrow for RTL flows */
+.arw { width: 56px; height: 24px; fill: none; stroke: var(--ink-2); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===========================================
+   ANIMATIONS
+   .reveal → elements appear one by one when a slide becomes visible.
+   --i is set per slide by JS (DOM order).
+   Charts use .ani / .slide.drawn so they draw only once.
+   =========================================== */
+.reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity .7s ease, transform .8s var(--ease);
+    transition-delay: calc(var(--i, 0) * 110ms + 150ms);
+}
+.slide.visible .reveal { opacity: 1; transform: none; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.ani { animation: fadeUp .65s var(--ease) both; }
+.bar-fill { width: 0; transition: width 1.1s var(--ease); transition-delay: var(--d, .4s); }
+.slide.drawn .bar-fill { width: var(--w); }
+.vbar-fill { height: 0; transition: height 1.1s var(--ease); transition-delay: var(--d, .4s); }
+.slide.drawn .vbar-fill { height: var(--h); }
+
+/* ===========================================
+   SLIDE 1 · TITLE
+   =========================================== */
+.s1-art { position: absolute !important; left: 0; top: 0; width: 1010px; height: 1080px; overflow: hidden; }
+.s1-art img { width: 100%; height: 100%; object-fit: cover; object-position: 27% 50%; max-width: none; max-height: none; display: block; }
+.s1-art::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to right, rgba(246, 245, 241, 0) 62%, rgba(246, 245, 241, .75) 85%, var(--paper) 100%);
+}
+.s1-text { position: absolute !important; right: 120px; top: 50%; transform: translateY(-50%); width: 760px; }
+.s1-text .petals { display: flex; gap: 10px; margin-bottom: 40px; }
+.s1-text .petals i { width: 46px; height: 6px; background: var(--pink); border-radius: 1px; }
+.s1-text .petals i:nth-child(2) { background: var(--fire); }
+.s1-text .petals i:nth-child(3) { background: var(--moss); }
+.s1-text h1 { font-size: 86px; line-height: 1.45; font-weight: 900; color: var(--ink); letter-spacing: -.5px; }
+.s1-text .rule { width: 160px; height: 4px; background: var(--fire); margin: 46px 0 34px; border-radius: 2px; }
+.s1-text .author { font-size: 36px; font-weight: 500; color: var(--ink-2); }
+.s1-text .author b { color: var(--ink); font-weight: 800; }
+
+/* ===========================================
+   SLIDE 2 · PROBLEM CHAIN
+   =========================================== */
+.s2-chain { display: grid; grid-template-columns: 1fr 64px 1fr 64px 1fr; align-items: stretch; height: 470px; }
+.s2-chain .arrowcell { display: grid; place-items: center; }
+.s2-card { display: flex; flex-direction: column; gap: 10px; position: relative; }
+.s2-card .top { display: flex; align-items: center; gap: 16px; }
+.s2-card h3 { margin: 0; font-size: 31px; }
+.s2-card p { font-size: 26.5px; line-height: 1.85; color: var(--ink); }
+.s2-card .example { margin-top: auto; font-size: 36px; font-weight: 700; text-align: center; padding: 12px; border-radius: 12px; background: var(--paper-lo); }
+.s2-conv { height: 72px; }
+.s2-conv svg { width: 100%; height: 100%; overflow: visible; }
+.s2-sol {
+    display: flex; align-items: center; gap: 30px;
+    background: var(--ink); color: var(--paper); border-color: var(--ink);
+    padding: 30px 40px;
+}
+.s2-sol .ic-badge { background: var(--fire); color: #fff; width: 76px; height: 76px; font-size: 40px; }
+.s2-sol p { font-size: 29px; line-height: 1.8; }
+.s2-sol strong { color: var(--pink); font-size: 33px; }
+
+/* ===========================================
+   SLIDE 3 · SIX ICON CARDS
+   =========================================== */
+.s3-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 28px; height: 100%; }
+.s3-grid .card { display: flex; flex-direction: column; gap: 22px; padding: 36px 40px; }
+.s3-grid .card .top { display: flex; align-items: center; gap: 22px; }
+.s3-grid .card h3 { margin: 0; font-size: 37px; }
+.s3-grid .card p { font-size: 31px; line-height: 1.75; }
+.s3-grid .ic-badge { width: 92px; height: 92px; font-size: 48px; }
+.s3-grid .card:nth-child(3n+2) .ic-badge { background: var(--fire-lo); }
+.s3-grid .card:nth-child(3n) .ic-badge { background: var(--moss-lo); }
+
+/* ===========================================
+   SLIDE 4 · AIMS + QUESTIONS
+   =========================================== */
+.s4 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; height: 100%; }
+.s4 .card { padding: 24px 34px; }
+.s4 h3 { font-size: 36px; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.s4 h3 .ic { font-size: 40px; color: var(--fire); }
+.s4 ol { list-style: none; display: flex; flex-direction: column; gap: 44px; margin-top: 14px; }
+.s4 ol li { display: flex; gap: 20px; font-size: 27.5px; line-height: 1.85; }
+.s4 ol li .num-badge { width: 50px; height: 50px; font-size: 25px; }
+.s4 .q { display: flex; gap: 16px; align-items: flex-start; font-size: 25.5px; line-height: 1.7; margin-bottom: 12px; }
+.s4 .q .qn { flex: none; padding: 0 14px; height: 46px; border-radius: 10px; background: var(--pink); color: var(--ink); font-weight: 800; display: grid; place-items: center; margin-top: 2px; }
+.s4 .explore { display: inline-flex; align-items: center; gap: 12px; padding: 6px 22px; border: 2px dashed var(--fire); color: var(--fire-ink); border-radius: 12px; font-weight: 700; font-size: 23px; margin: 4px 0 14px; }
+.s4 .expect { background: var(--paper-lo); border-radius: 14px; padding: 14px 20px; }
+.s4 .expect .lbl { font-size: 21px; font-weight: 700; color: var(--ink-2); margin-bottom: 10px; }
+.s4 .expect .chips { gap: 8px; }
+.s4 .expect .chip { white-space: normal; font-size: 19.5px; border-radius: 12px; background: var(--paper-hi); padding: 3px 14px; }
+
+/* ===========================================
+   SLIDE 5 · THEORETICAL APPROACHES
+   =========================================== */
+.s5 { display: grid; grid-template-columns: 1010px 1fr; gap: 30px; height: 100%; }
+.s5-small { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 22px; }
+.s5-small .card { padding: 26px 30px; display: flex; flex-direction: column; }
+.s5-small .card h3 { font-size: 33px; margin-bottom: 8px; }
+.s5-small .card p { font-size: 27.5px; line-height: 1.8; }
+.s5-small .card .names { margin-top: auto; font-size: 21.5px; color: var(--ink-3); line-height: 1.6; padding-top: 8px; }
+.s5-main { background: var(--ink); color: var(--paper); border-color: var(--ink); display: flex; flex-direction: column; gap: 14px; padding: 28px 34px; }
+.s5-main h3 { font-size: 34px; display: flex; align-items: center; gap: 14px; margin: 0; }
+.s5-main .star { background: var(--fire); color: #fff; font-size: 20px; padding: 2px 12px; border-radius: 8px; }
+.s5-main p { font-size: 24px; line-height: 1.8; }
+.s5-main .chip { background: transparent; color: var(--paper); border-color: rgba(246, 245, 241, .4); font-size: 19px; padding: 2px 14px; }
+.s5-map { margin-top: auto; background: rgba(246, 245, 241, .07); border: 1px solid rgba(246, 245, 241, .18); border-radius: 14px; padding: 18px 22px; }
+.s5-map .row { display: grid; grid-template-columns: 1fr 80px 1fr; align-items: center; margin: 9px 0; }
+.s5-map .row.h { margin-bottom: 12px; }
+.s5-map .dom { text-align: center; font-weight: 800; font-size: 29px; }
+.s5-map .dom small { display: block; font-size: 17px; font-weight: 500; opacity: .7; line-height: 1.2; }
+.s5-map .pill { text-align: center; padding: 5px 10px; border-radius: 999px; font-size: 23px; font-weight: 600; }
+.s5-map .src { background: var(--fire); color: #fff; }
+.s5-map .tgt { background: var(--pink); color: var(--ink); }
+.s5-map .arw { stroke: var(--paper); width: 64px; justify-self: center; }
+
+/* ===========================================
+   SLIDE 6 · FROM CRITIQUE TO OPERATIONALISATION
+   =========================================== */
+.s6 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; height: 100%; }
+.s6-crit { display: flex; flex-direction: column; gap: 14px; }
+.s6-crit h3 { font-size: 31px; }
+.s6-crit p { font-size: 26.5px; line-height: 1.9; }
+.s6-arrows { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 6px; }
+.s6-arrows .va { border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; }
+.s6-arrows .va.down { background: var(--paper-lo); }
+.s6-arrows .va.up { background: var(--moss-lo); }
+.s6-arrows svg { width: 70px; height: 190px; }
+.s6-arrows .lab { font-weight: 800; font-size: 30px; }
+.s6-arrows .sub { font-size: 22px; color: var(--ink-2); }
+.s6-right { display: flex; flex-direction: column; gap: 22px; }
+.s6-right h3 { margin: 0; font-size: 31px; }
+.s6-right .cap { font-size: 22px; color: var(--ink-2); margin-top: -6px; }
+.s6-right .small { font-size: 22px; }
+.toggle { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper-lo); border-radius: 999px; padding: 6px; position: relative; width: 640px; }
+.toggle span { text-align: center; padding: 8px 0; border-radius: 999px; font-size: 28px; font-weight: 600; color: var(--ink-3); position: relative; z-index: 1; }
+.toggle span.on { background: var(--fire); color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(139, 38, 53, .28); }
+.toggle span.on::before { content: '●'; font-size: 12px; margin-left: 10px; vertical-align: middle; }
+.toggles { display: flex; flex-direction: column; gap: 14px; }
+.s6-table { border-radius: 14px; overflow: hidden; border: 1.5px solid var(--line); font-size: 25px; }
+.s6-table .tr { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; border-top: 1px solid var(--line); background: var(--paper-hi); }
+.s6-table .tr.th { background: var(--ink); color: var(--paper); font-weight: 700; font-size: 21px; border-top: 0; }
+.s6-table .tr > div { padding: 12px 20px; }
+.s6-table .flip { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.s6-table .flip .a { padding: 1px 10px; border-radius: 6px; background: var(--paper-lo); color: var(--ink-2); }
+.s6-table .flip .b { padding: 1px 10px; border-radius: 6px; background: var(--pink); color: var(--ink); font-weight: 700; }
+.s6-table .flip .arw { width: 36px; height: 16px; }
+
+/* ===========================================
+   SLIDE 7 · MIPVU TIMELINE + FLOWCHART
+   =========================================== */
+.tl { display: flex; align-items: flex-start; position: relative; height: 150px; }
+.tl::before { content: ''; position: absolute; top: 22px; right: 6%; left: 6%; height: 3px; background: var(--line-2); }
+.tl .node { flex: 1; text-align: center; position: relative; padding: 0 14px; }
+.tl .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 4px solid var(--ink-2); margin: 12px auto 14px; }
+.tl .node.hot .dot { background: var(--fire); border-color: var(--fire); box-shadow: 0 0 0 7px var(--fire-lo); }
+.tl .node .t { font-size: 23px; line-height: 1.55; }
+.tl .node.hot .t { font-weight: 800; }
+.flow7 { position: absolute !important; top: 200px; left: 0; right: 0; height: 540px; direction: ltr; }
+.flow7 .bx { position: absolute; direction: rtl; border-radius: 14px; display: flex; align-items: center; gap: 14px; padding: 10px 22px; font-size: 24.5px; line-height: 1.55; }
+.flow7 .step { background: var(--ink); color: var(--paper); }
+.flow7 .step .num-badge { background: var(--paper); color: var(--ink); }
+.flow7 .step.six { background: var(--paper-hi); color: var(--ink); border: 2px dashed var(--fire); }
+.flow7 .step.six .num-badge { background: var(--fire); color: #fff; }
+.flow7 .cond { background: var(--paper-hi); border: 1.5px solid var(--line-2); }
+.flow7 .cond .num-badge { width: 38px; height: 38px; font-size: 19px; }
+.flow7 .out { justify-content: center; font-weight: 800; font-size: 29px; }
+.flow7 .out.ind { background: var(--fire); color: #fff; }
+.flow7 .out.dir { background: var(--pink); color: var(--ink); }
+.flow7 .out.impl { background: var(--moss); color: #fff; }
+.flow7 .out.flag { background: var(--ink); color: var(--paper); }
+.flow7 svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* ===========================================
+   SLIDE 8 · MIPVU ACROSS LANGUAGES + CORPORA
+   =========================================== */
+.s8 { display: grid; grid-template-columns: 1.65fr 1fr; grid-template-rows: auto auto 1fr; gap: 22px 28px; height: 100%; }
+.frame { border: 1.5px solid var(--line-2); border-radius: 16px; padding: 20px 26px 22px; background: rgba(255, 255, 255, .6); }
+.frame > .lbl { font-weight: 800; font-size: 28px; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+.frame.hot { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.frame.hot .chip { background: rgba(246, 245, 241, .1); color: var(--paper); border-color: rgba(246, 245, 241, .4); }
+.frame .chip { font-size: 22px; padding: 3px 16px; }
+.chip.first { background: var(--fire); color: #fff; border-color: var(--fire); font-weight: 700; }
+.s8 .small { font-size: 23px; }
+.s8 .sub { font-size: 22px; color: var(--ink-2); margin: 12px 0 6px; font-weight: 600; }
+.frame.hot .sub { color: rgba(246, 245, 241, .75); }
+.s8-compare { grid-column: 1 / -1; display: flex; flex-direction: column; justify-content: center; gap: 22px; background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 16px; padding: 22px 34px; }
+.cmp-row { display: grid; grid-template-columns: 320px 1fr; align-items: center; gap: 22px; }
+.cmp-row .nm { font-size: 26px; font-weight: 700; }
+.cmp-track { height: 70px; position: relative; }
+.cmp-track .bar-fill { height: 100%; border-radius: 10px; display: flex; align-items: center; padding: 0 20px; font-weight: 700; font-size: 25px; white-space: nowrap; overflow: visible; }
+.cmp-row.a .bar-fill { background: var(--ink-3); color: #fff; }
+.cmp-row.b .bar-fill { background: var(--fire); color: #fff; }
+.x4 { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font: 800 29px var(--fa); color: var(--fire-ink); opacity: 0; transition: opacity .6s 1.4s; white-space: nowrap; }
+.slide.drawn .x4 { opacity: 1; }
+
+/* ===========================================
+   SLIDE 9 · COMPUTATIONAL APPROACHES
+   =========================================== */
+.s9-tl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; position: relative; margin-bottom: 40px; }
+.s9-tl .st { position: relative; padding: 24px 28px; margin-left: 40px; background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 16px; font-size: 28px; font-weight: 700; text-align: center; display: grid; place-items: center; min-height: 160px; line-height: 1.55; }
+.s9-tl .st:last-child { margin-left: 0; }
+.s9-tl .st::after { content: ''; position: absolute; left: -40px; top: 50%; width: 40px; height: 3px; background: var(--ink-2); }
+.s9-tl .st::before { content: ''; position: absolute; left: -12px; top: calc(50% - 7px); border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 12px solid var(--ink-2); z-index: 1; }
+.s9-tl .st:last-child::after, .s9-tl .st:last-child::before { display: none; }
+.s9-tl .st.hot { background: var(--fire); color: #fff; border-color: var(--fire); font-size: 33px; box-shadow: 0 10px 30px rgba(139, 38, 53, .25); }
+.s9-cl { display: grid; grid-template-columns: 1fr 470px; gap: 30px; }
+.s9-cl .frame { padding: 26px 30px; min-height: 400px; }
+.s9-cl .frame > .lbl { font-size: 31px; margin-bottom: 18px; }
+.s9-cl .chips { gap: 14px 12px; }
+.s9-cl .chip { font-size: 25px; padding: 5px 18px; }
+.s9-cl .frame.theory .chip { background: var(--moss-lo); border-color: rgba(62, 110, 115, .4); }
+.s9-cl .frame.plain .chip { background: var(--paper-lo); }
+.s9-cl .frame .lbl .cnt { font-family: var(--en); font-size: 16px; color: var(--ink-3); font-weight: 500; }
+
+/* ===========================================
+   SLIDE 10 · PERMET 1.0
+   =========================================== */
+.s10 { display: grid; grid-template-columns: 640px 1fr; grid-template-rows: auto 1fr; gap: 28px; height: 100%; }
+.s10-big { background: var(--ink); color: var(--paper); border-radius: 18px; padding: 30px 40px; display: flex; flex-direction: column; justify-content: center; }
+.s10-big .counter { font-size: 128px; font-weight: 900; line-height: 1.15; color: var(--paper); font-variant-numeric: tabular-nums; }
+.s10-big .unit { font-size: 38px; font-weight: 700; color: var(--pink); }
+.s10-big .sub { font-size: 28px; color: rgba(246, 245, 241, .75); margin-top: 6px; }
+.s10-reg { display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.s10-reg .lbl { font-size: 27px; font-weight: 700; color: var(--ink-2); }
+.reg-bar { display: grid; grid-template-columns: repeat(5, 1fr); height: 240px; border-radius: 16px; overflow: hidden; }
+.reg-bar > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 26px; font-weight: 700; border-left: 2px solid var(--paper); }
+.reg-bar > div:last-child { border-left: 0; }
+.reg-bar .ic { font-size: 64px; stroke-width: 1.5; }
+.reg-bar > div:nth-child(1) { background: var(--ink); color: var(--paper); }
+.reg-bar > div:nth-child(2) { background: #2C4A6E; color: var(--paper); }
+.reg-bar > div:nth-child(3) { background: var(--fire); color: #fff; }
+.reg-bar > div:nth-child(4) { background: var(--pink); color: var(--ink); }
+.reg-bar > div:nth-child(5) { background: var(--moss); color: #fff; }
+.s10-bottom { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 26px; }
+.s10-bottom .card { display: flex; flex-direction: column; gap: 18px; padding: 28px 34px; }
+.s10-bottom .card p { font-size: 26.5px; line-height: 1.85; }
+.s10-bottom .ic-badge { width: 80px; height: 80px; font-size: 44px; }
+.people { display: flex; gap: 8px; font-size: 70px; color: var(--ink); }
+.people .ic:nth-child(odd) { color: var(--fire); }
+.books { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.books .bk { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; font-size: 22.5px; line-height: 1.55; }
+.books .bk .ic { font-size: 70px; color: var(--moss); stroke-width: 1.5; }
+.books .bk:nth-child(2) .ic { color: var(--fire); }
+.books .bk:nth-child(3) .ic { color: var(--ink); }
+
+/* ===========================================
+   SLIDE 11 · ANNOTATION PROCESS + KAPPA RULER
+   =========================================== */
+.s11-flow { display: grid; grid-template-columns: 1fr 50px 1fr 50px 1fr 50px 1fr 50px 1fr; align-items: center; margin-bottom: 34px; }
+.s11-flow .stp { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.s11-flow .stp .circ { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-hi); border: 2px solid var(--line-2); font-size: 60px; position: relative; }
+.s11-flow .stp .circ .num-badge { position: absolute; top: -4px; right: -4px; width: 44px; height: 44px; font-size: 22px; background: var(--fire); }
+.s11-flow .stp .t { font-size: 27px; font-weight: 700; }
+.s11-flow .stp:last-of-type .circ { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.s11-flow .arw { width: 46px; justify-self: center; }
+.s11-k h3 { font-size: 32px; font-weight: 800; margin-bottom: 16px; }
+.kappa { position: relative; height: 410px; direction: ltr; }
+.kcard { position: absolute; top: 0; direction: rtl; background: var(--paper-hi); border: 1.5px solid var(--line-2); border-radius: 14px; padding: 14px 24px; }
+.kcard .tt { font-weight: 800; font-size: 28px; }
+.kcard .mt { font-size: 21px; color: var(--ink-2); line-height: 1.6; }
+.kcard .kv { font: 700 38px/1.3 var(--en); direction: ltr; text-align: right; margin-top: 4px; }
+.kcard .kv span { font-family: var(--fa); font-size: 24px; font-weight: 700; margin-left: 12px; }
+.kcard.k1 .kv { color: var(--fire-ink); }
+.kcard.k2 { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.kcard.k2 .mt { color: rgba(246, 245, 241, .78); }
+.ktrack { position: absolute; left: 0; right: 0; top: 262px; height: 70px; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 12px; overflow: hidden; direction: ltr; }
+.ktrack > div { display: grid; place-items: center; font-size: 24px; font-weight: 700; direction: rtl; }
+.ktrack > div:nth-child(1) { background: #EBE8E0; color: var(--ink-2); }
+.ktrack > div:nth-child(2) { background: #E2DED3; color: var(--ink-2); }
+.ktrack > div:nth-child(3) { background: #C9D8D7; color: var(--ink); }
+.ktrack > div:nth-child(4) { background: #8FB0B1; color: var(--ink); }
+.ktrack > div:nth-child(5) { background: var(--moss); color: #fff; }
+.kticks { position: absolute; left: 0; right: 0; top: 342px; height: 30px; font: 500 21px var(--en); color: var(--ink-2); }
+.kticks span { position: absolute; transform: translateX(-50%); }
+.kpin { position: absolute; top: 250px; width: 0; height: 94px; left: 0; transition: left 1.4s var(--ease) .5s; }
+.kpin::before { content: ''; position: absolute; left: -2.5px; top: 0; width: 5px; height: 94px; background: var(--ink); border-radius: 3px; }
+.kpin::after { content: ''; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--fire); border: 4px solid var(--paper); }
+.kpin.p2::after { background: var(--ink); }
+.slide.drawn .kpin.p1 { left: 59.4%; }
+.slide.drawn .kpin.p2 { left: 95.2%; transition-delay: 1.1s; }
+.karc { position: absolute; left: 0; top: 168px; width: 100%; height: 90px; overflow: visible; opacity: 0; transition: opacity .8s 2.2s; }
+.slide.drawn .karc { opacity: 1; }
+.klink { position: absolute; top: 0; width: 2px; border-left: 2px dotted var(--line-2); opacity: 0; transition: opacity .6s 1.8s; }
+.slide.drawn .klink { opacity: 1; }
+
+/* ===========================================
+   SLIDE 12 · TAG GROUPS
+   =========================================== */
+.s12 { display: grid; grid-template-columns: repeat(5, 1fr); align-content: start; gap: 22px; padding-top: 34px; }
+.s12::before { content: ''; position: absolute; top: 0; right: 10%; left: 10%; height: 18px; border: 2px solid var(--line-2); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.tg { display: flex; flex-direction: column; gap: 14px; position: relative; }
+.tg::before { content: ''; position: absolute; top: -18px; right: 50%; width: 2px; height: 18px; background: var(--line-2); }
+.tg .hd2 { border-radius: 14px; padding: 18px 18px; color: #fff; text-align: center; margin-bottom: 4px; }
+.tg .hd2 .code { font: 700 30px/1.4 var(--mono); direction: ltr; }
+.tg .hd2 .fa { font-size: 23px; font-weight: 600; opacity: .92; }
+.tg .it { background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 12px; padding: 16px 22px; display: flex; flex-direction: column; gap: 4px; }
+.tg .it .code { font: 700 26px/1.4 var(--mono); direction: ltr; text-align: right; }
+.tg .it .d { font-size: 23px; line-height: 1.55; color: var(--ink-2); }
+.tg.g1 .hd2 { background: var(--ink); } .tg.g1 .it .code { color: var(--ink); }
+.tg.g2 .hd2 { background: #2C4A6E; } .tg.g2 .it .code { color: #2C4A6E; }
+.tg.g3 .hd2 { background: var(--fire); } .tg.g3 .it .code { color: var(--fire-ink); }
+.tg.g4 .hd2 { background: var(--pink); color: var(--ink); } .tg.g4 .it .code { color: var(--pink-ink); }
+.tg.g5 .hd2 { background: var(--moss); } .tg.g5 .it .code { color: var(--moss-ink); }
+
+/* ===========================================
+   SLIDE 13 · PERSIAN-SPECIFIC ISSUES + CORPUS SAMPLE
+   =========================================== */
+.s13 { display: flex; flex-direction: column; gap: 16px; }
+.s13-issues { display: grid; grid-template-columns: 1.15fr 1.15fr .85fr .85fr; gap: 16px; }
+.s13-issues .card { padding: 12px 20px; display: flex; flex-direction: column; }
+.s13-issues .card h3 { font-size: 24px; margin: 0 0 2px; color: var(--fire-ink); }
+.s13-issues .card p { font-size: 19.5px; line-height: 1.7; }
+.s13-ex { display: flex; flex-direction: column; gap: 4px; }
+.s13-ex .lbl { font-size: 23px; font-weight: 800; }
+.s13-ex .lbl .mono { font-size: 20px; color: var(--ink-2); font-weight: 500; }
+.toks { display: flex; flex-wrap: wrap; gap: 36px 8px; align-items: flex-end; padding-top: 32px; }
+.tok { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.tok b { font-weight: 600; font-size: 25px; padding: 1px 12px; border-radius: 8px; background: var(--paper-hi); border: 1.5px solid var(--line); line-height: 1.6; }
+.tok small { font: 500 15px/1.2 var(--en); color: var(--ink-3); }
+.tok.p b { opacity: .38; background: transparent; border-style: dashed; }
+.tok.p small { opacity: .6; }
+.tok.m b { background: var(--fire); color: #fff; border-color: var(--fire); font-weight: 800; }
+.tok.m small { color: var(--fire-ink); font-weight: 700; }
+.grp { display: inline-flex; gap: 6px; position: relative; padding-top: 4px; }
+.grp::before { content: ''; position: absolute; top: -8px; right: 2px; left: 2px; height: 10px; border: 2px solid var(--ink-2); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.grp::after { content: attr(data-label); position: absolute; top: -38px; left: 50%; transform: translateX(-50%); font: 700 16px/1.4 var(--mono); color: var(--ink); background: var(--pink); padding: 0 8px; border-radius: 5px; white-space: nowrap; }
+.grp.lvc::after { background: var(--ink); color: var(--paper); }
+.conll { direction: ltr; font: 400 17px/1.55 var(--mono); border-radius: 12px; overflow: hidden; border: 1.5px solid var(--line); }
+.conll .r { display: grid; grid-template-columns: 50px 150px 150px 76px 116px 320px 56px 100px 124px 62px 104px 96px 1fr; background: var(--paper-hi); border-top: 1px solid var(--line); }
+.conll .r > span { padding: 2px 12px; white-space: nowrap; }
+.conll .r.p > span { color: var(--ink-3); }
+.conll .r.h { background: var(--ink); color: var(--paper); font-weight: 700; border-top: 0; }
+.conll .r .fa { font-family: var(--fa); unicode-bidi: isolate; text-align: left; font-size: 21px; }
+.conll .r.m > span:nth-child(10), .conll .r.m > span:nth-child(11) { color: var(--fire-ink); font-weight: 700; }
+.conll .r .dim { color: var(--ink-3); }
+
+/* ===========================================
+   SLIDE 14 · CORPUS STATISTICS (three charts)
+   =========================================== */
+.s14 { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 160px 1fr; gap: 24px; height: 100%; }
+.s14-stat { grid-column: span 1; background: var(--ink); color: var(--paper); border-radius: 16px; padding: 18px 28px; display: flex; align-items: center; gap: 22px; }
+.s14-stat .big { font-size: 84px; font-weight: 900; color: var(--pink); line-height: 1; }
+.s14-stat p { font-size: 25px; line-height: 1.7; }
+.s14-note { grid-column: span 2; display: flex; align-items: center; gap: 22px; padding: 18px 30px; }
+.s14-note p { font-size: 25px; line-height: 1.8; }
+.s14-note .ic-badge { background: var(--fire-lo); width: 76px; height: 76px; font-size: 40px; }
+.chartcard { background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 16px; padding: 22px 28px; display: flex; flex-direction: column; }
+.chartcard .ct { font-size: 25px; font-weight: 800; margin-bottom: 14px; line-height: 1.5; }
+.chartcard .ct small { display: block; font-size: 18px; font-weight: 500; color: var(--ink-2); }
+.hbars { display: flex; flex-direction: column; gap: 20px; flex: 1; justify-content: center; position: relative; }
+.hb { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; }
+.hb .n { font-size: 22px; font-weight: 600; line-height: 1.35; }
+.hb .trk { height: 48px; position: relative; }
+.hb .bar-fill { height: 100%; background: var(--ink-3); border-radius: 6px 0 0 6px; position: relative; }
+.hb .bar-fill .v { position: absolute; left: -10px; top: 50%; transform: translate(-100%, -50%); font-size: 21px; font-weight: 700; white-space: nowrap; color: var(--ink); }
+.hb.hot .bar-fill { background: var(--fire); }
+.hb.hot .n { color: var(--fire-ink); font-weight: 800; }
+.hb.pos .bar-fill { background: var(--ink); }
+#regBars { padding-top: 40px; }
+.meanline { position: absolute; top: 0; bottom: 0; border-right: 2.5px dashed var(--pink-ink); }
+.meanline span { position: absolute; top: 0; left: 8px; font-size: 19px; font-weight: 700; color: var(--pink-ink); white-space: nowrap; line-height: 1.2; }
+.donut { display: flex; flex-direction: column; align-items: center; gap: 20px; flex: 1; justify-content: center; }
+.donut svg { width: 290px; height: 290px; transform: rotate(-90deg); overflow: visible; }
+.donut .lg { display: flex; flex-direction: column; gap: 8px; font-size: 23px; width: 100%; }
+.donut .lg div { display: flex; align-items: center; gap: 10px; }
+.donut .lg i { width: 18px; height: 18px; border-radius: 4px; }
+.donut .lg b { margin-right: auto; }
+.dseg { transition: stroke-dasharray 1.4s var(--ease) .5s; }
+.dcenter { position: relative; }
+.dcenter .lab { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: 40px; font-weight: 900; color: var(--fire-ink); line-height: 1.2; }
+.dcenter .lab small { display: block; font-size: 18px; color: var(--ink-2); font-weight: 600; }
+
+/* ===========================================
+   SLIDE 15 · THREE METAPHOR TYPES
+   =========================================== */
+.s15 { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 26px; height: 100%; }
+.s15 .card { display: flex; flex-direction: column; gap: 16px; padding: 24px 30px; }
+.s15 .card .typechip { align-self: flex-start; font-size: 28px; padding: 4px 20px; }
+.s15 .sent { font-size: 28px; line-height: 2.05; }
+.s15 .card.dir .sent, .s15 .card.impl .sent { font-size: 36px; line-height: 2.2; margin: auto 0; }
+.s15 .card.dir, .s15 .card.impl { padding-bottom: 60px; }
+.impl-wrap { margin: auto 0; }
+.s15 .card.impl .impl-wrap .sent { margin: 0; }
+.anal { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+.anal .st { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; background: var(--paper-lo); border-radius: 10px; padding: 8px 16px; font-size: 22.5px; line-height: 1.55; }
+.anal .st .k { font-weight: 800; color: var(--ink-2); font-size: 20px; }
+.anal .dn { height: 20px; display: grid; place-items: center; }
+.anal .dn::before { content: ''; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid var(--ink-3); }
+.anal .st.dec { background: var(--fire); color: #fff; }
+.anal .st.dec .k { color: rgba(255, 255, 255, .85); }
+.anal .st.dec .v { font: 800 26px var(--en); }
+.anal .hdx { font-size: 22px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
+.anal .hdx b { color: var(--fire-ink); font-size: 25px; }
+.impl-wrap { position: relative; }
+.impl-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ante { font-style: italic; color: var(--moss-ink); border-bottom: 2.5px dotted var(--moss); font-weight: 600; }
+
+/* ===========================================
+   SLIDE 16 · DATA SPLIT + MODEL CARDS
+   =========================================== */
+.s16-data { display: grid; grid-template-columns: 600px 1fr; gap: 40px; align-items: center; margin-bottom: 44px; }
+.s16-data p { font-size: 28px; line-height: 1.85; }
+.split { display: flex; height: 124px; border-radius: 16px; overflow: hidden; }
+.split > div { display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.35; border-left: 3px solid var(--paper); }
+.split > div:last-child { border-left: 0; }
+.split .a { flex: 70; background: var(--ink); color: var(--paper); }
+.split .b { flex: 15; background: var(--pink); color: var(--ink); }
+.split .c { flex: 15; background: var(--fire); color: #fff; }
+.split .e { font: 700 31px var(--en); }
+.split .f { font-size: 23px; font-weight: 600; }
+.mgroup { display: grid; grid-template-columns: 270px 1fr; gap: 24px; align-items: stretch; margin-bottom: 30px; }
+.mgroup .gl { display: flex; flex-direction: column; justify-content: center; font-weight: 800; font-size: 30px; line-height: 1.5; border-left: 3px solid var(--line-2); padding-left: 18px; }
+.mgroup .gl small { font-size: 22px; color: var(--ink-2); font-weight: 600; }
+.mcards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.mcard { background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 210px; }
+.mcard .sw { height: 16px; }
+.mcard .in { padding: 20px 24px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.mcard .nm { font: 700 25px/1.35 var(--en); direction: ltr; text-align: right; white-space: nowrap; }
+.mcard .pv { font: 500 22px var(--en); color: var(--ink-2); direction: ltr; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+/* official logos supplied by the author; multiply blends white JPG/PNG backgrounds into the card */
+.mcard .pv .logo { width: 58px; height: 58px; object-fit: contain; mix-blend-mode: multiply; order: 2; }
+.mcard .ft { margin-top: auto; align-self: flex-start; font-size: 19px; font-weight: 700; padding: 2px 14px; border-radius: 999px; background: var(--moss-lo); color: var(--moss-ink); border: 1.5px solid rgba(62, 110, 115, .4); }
+
+/* ===========================================
+   SLIDE 17 · THREE LEARNING STRATEGIES
+   =========================================== */
+.s17 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.panel { background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 22px 16px; display: flex; flex-direction: column; gap: 4px; }
+.panel .ph { display: flex; align-items: center; gap: 12px; }
+.panel .ph .lt { font: 800 20px var(--en); width: 36px; height: 36px; border-radius: 8px; background: var(--ink); color: var(--paper); display: grid; place-items: center; }
+.panel .ph h3 { font-size: 26px; font-weight: 800; }
+.panel .cap { font-size: 19.5px; line-height: 1.6; color: var(--ink-2); min-height: 62px; margin-bottom: 4px; }
+.pipe { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0; }
+/* block (not flex) so mixed Persian/Latin text stays one bidi run */
+.pipe .bx { display: block; border-radius: 10px; padding: 6px 12px; text-align: center; font-size: 18.5px; line-height: 1.5; }
+.pipe .bx .ic { vertical-align: -0.22em; margin: 0 6px; }
+.pipe .in { background: #E3EDF8; border: 1.5px solid #8CB8E3; }
+.pipe .stack { display: flex; flex-direction: column; gap: 6px; }
+.pipe .mdl { background: #E8E6E1; border: 1.5px solid #B9B5AC; font-weight: 700; font-size: 20px; padding: 10px 12px; }
+.pipe .mdl .ic { font-size: 24px; color: #4A6E9B; }
+.pipe .out { background: #E1EBD6; border: 1.5px solid var(--moss); }
+.pipe .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pipe .row3 .bx { font-size: 15.5px; padding: 6px 8px; }
+.pipe .dn { height: 19px; display: grid; place-items: center; }
+.pipe .dn::before { content: ''; width: 2px; height: 10px; background: var(--ink-2); }
+.pipe .dn::after { content: ''; margin-top: -4px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--ink-2); }
+.pipe .dn { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.kb { background: #E3EDF8; border: 1.5px solid #8CB8E3; border-radius: 10px; padding: 6px 10px 8px; }
+.kb .t { font-size: 16px; font-weight: 700; text-align: center; color: #2C4A6E; }
+.kb .ics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.kb .ics span { display: flex; flex-direction: column; align-items: center; font-size: 15px; gap: 2px; }
+.kb .ics .ic { font-size: 28px; color: #2C4A6E; }
+.lora { position: relative; background: #E8E6E1; border: 1.5px solid #B9B5AC; border-radius: 10px; padding: 8px 12px; text-align: center; }
+.lora .t { font-weight: 700; font-size: 19px; }
+.lora .ad { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.lora .ad span { background: var(--fire); color: #fff; font: 700 14px var(--en); padding: 3px 10px; border-radius: 6px; }
+.lora .ad em { font-style: normal; font-size: 15px; color: var(--fire-ink); font-weight: 700; align-self: center; }
+.lora .grad { position: absolute; left: -16px; top: -6px; bottom: -6px; width: 30px; }
+.s17-code { margin-top: 16px; background: var(--ink); color: #E6E8EC; border-radius: 14px; padding: 12px 28px; direction: ltr; text-align: left; font: 400 17px/1.5 var(--mono); white-space: pre; }
+.s17-code .h1 { color: var(--pink); font-weight: 700; }
+.s17-code .h2 { color: #D4B47A; font-weight: 700; }
+.s17-code .b { color: #fff; font-weight: 700; }
+.s17-code .n { color: #8FB0B1; }
+
+/* ===========================================
+   SLIDES 18-20 · RESULTS (charts + metric cards)
+   =========================================== */
+.res { display: grid; gap: 26px; height: 100%; }
+.s18 { grid-template-columns: 420px 1fr; }
+.side { display: flex; flex-direction: column; gap: 16px; }
+.side .lbl { font-size: 22px; font-weight: 700; color: var(--ink-2); }
+.side .chip { font-size: 21px; }
+.best { background: var(--fire); color: #fff; border-radius: 14px; padding: 14px 22px; }
+.best .k { font-size: 20px; opacity: .9; }
+.best .v { font: 800 30px/1.4 var(--fa); }
+.best .v bdi { font-weight: 800; }
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mgrid .metric { padding: 12px 16px; }
+.mgrid .metric .v { font-size: 30px; white-space: nowrap; }
+.mgrid .metric .v small { font-size: 18px; }
+.genre { font-size: 22.5px; line-height: 1.75; background: var(--paper-lo); border-radius: 14px; padding: 14px 20px; }
+.genre .g { display: flex; align-items: center; gap: 10px; }
+.genre .g i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.chartbox { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 16px 18px 10px; display: flex; flex-direction: column; }
+.chartbox .ct { font-size: 23px; font-weight: 800; margin-bottom: 6px; }
+.chartbox svg { width: 100%; flex: 1; display: block; }
+.s19 { grid-template-columns: 590px 1fr; }
+.s19 .side { gap: 10px; }
+.s19 .best { padding: 10px 22px; }
+.s19 .genre { font-size: 21px; padding: 10px 18px; }
+.s19 .src { display: flex; flex-direction: column; gap: 6px; }
+.s19 .src .it { display: flex; gap: 12px; align-items: flex-start; font-size: 19.5px; line-height: 1.55; }
+.s19 .src .it .ic { font-size: 26px; color: var(--fire); margin-top: 2px; }
+.s19 { grid-template-rows: minmax(0, 1fr); }
+.s19-charts { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 16px; min-height: 0; }
+.s19-charts .chartbox { min-height: 0; }
+.abl { display: flex; flex-direction: column; gap: 9px; flex: 1; justify-content: center; }
+.abl .r { display: grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: center; }
+.abl .r .n { font-size: 21px; font-weight: 600; text-align: right; }
+.abl .r .trk { height: 34px; position: relative; }
+.abl .r .bar-fill { height: 100%; background: var(--ink-3); border-radius: 6px 0 0 6px; position: relative; }
+.abl .r.hot .bar-fill { background: var(--fire); }
+.abl .r.hot .n { font-weight: 800; color: var(--fire-ink); }
+.abl .err { position: absolute; top: 50%; height: 2px; background: var(--ink); transform: translateY(-50%); }
+.abl .err::before, .abl .err::after { content: ''; position: absolute; top: -7px; width: 2px; height: 16px; background: var(--ink); }
+.abl .err::before { left: 0; } .abl .err::after { right: 0; }
+.abl .r .v { position: absolute; top: 50%; left: 28px !important; transform: translateY(-50%); font: 700 17px var(--en); white-space: nowrap; direction: ltr; color: #fff; }
+.abl-axis { display: grid; grid-template-columns: 290px 1fr; gap: 14px; }
+.abl-axis .ax { position: relative; height: 22px; border-top: 1.5px solid var(--ink-3); font: 500 14px var(--en); color: var(--ink-2); }
+.abl-axis .ax span { position: absolute; top: 2px; transform: translateX(50%); }
+.s20 { grid-template-rows: auto auto 1fr; gap: 18px; }
+.s20-top { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr 1fr; gap: 14px; }
+.s20-mid { display: flex; gap: 22px; align-items: stretch; }
+.s20-mid .card { padding: 12px 24px; flex: 1; font-size: 22.5px; line-height: 1.7; }
+.s20-bot { display: grid; grid-template-columns: 600px 1fr; gap: 22px; min-height: 0; }
+.cmp4 { display: flex; flex-direction: column; flex: 1; justify-content: center; gap: 16px; direction: ltr; }
+.cmp4 .r { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: center; }
+.cmp4 .r .n { font: 600 18.5px var(--en); text-align: right; line-height: 1.3; }
+.cmp4 .trk { height: 46px; position: relative; border-left: 1.5px solid var(--ink-3); }
+.cmp4 .bar-fill { height: 100%; background: var(--ink-3); border-radius: 0 6px 6px 0; position: relative; }
+.cmp4 .bar-fill .v { position: absolute; right: -8px; top: 50%; transform: translate(100%, -50%); font: 700 20px var(--en); }
+.cmp4 .r.ours .bar-fill { background: var(--fire); }
+.cmp4 .r.ours2 .bar-fill { background: var(--pink); }
+.cmp4 .axis { display: grid; grid-template-columns: 220px 1fr; gap: 12px; }
+.cmp4 .axis .ax { position: relative; height: 24px; font: 500 16px var(--en); color: var(--ink-2); border-top: 1.5px solid var(--ink-3); }
+.cmp4 .axis .ax span { position: absolute; top: 2px; transform: translateX(-50%); }
+
+/* ===========================================
+   SLIDE 21 · HUMAN-MODEL DISAGREEMENT
+   =========================================== */
+.s21 { display: grid; grid-template-rows: 300px 1fr; gap: 22px; height: 100%; }
+.s21-top { display: grid; grid-template-columns: 1fr 330px 420px; gap: 22px; }
+.s21-top .card p { font-size: 21px; line-height: 1.75; }
+.s21-top .card .ax2 { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 8px; font-size: 20px; line-height: 1.6; }
+.s21-top .card .ax2 b { color: var(--fire-ink); white-space: nowrap; }
+.mat { display: grid; grid-template-columns: 74px 1fr 1fr; grid-template-rows: 54px 1fr 1fr; gap: 6px; background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; }
+.mat .hh { font-size: 15px; font-weight: 700; color: var(--ink-2); display: grid; place-items: center; text-align: center; line-height: 1.35; }
+.mat .vv { writing-mode: vertical-rl; transform: rotate(180deg); }
+.mat .cell { border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.mat .cell b { font-size: 36px; font-weight: 900; }
+.mat .cell span { font: 700 15px var(--en); opacity: .85; }
+.mat .tp { background: var(--moss); color: #fff; }
+.mat .fp { background: var(--pink); color: var(--ink); }
+.mat .fn { background: var(--fire); color: #fff; }
+.mat .tn { background: var(--paper-lo); color: var(--ink-3); }
+.d520 { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.d520 .tot { font-size: 22px; font-weight: 800; }
+.d520 .tot b { font-size: 44px; color: var(--fire-ink); font-weight: 900; }
+.d520 .trk { height: 54px; background: var(--paper-lo); border-radius: 10px; overflow: hidden; position: relative; }
+.d520 .bar-fill { height: 100%; background: var(--ink); color: var(--paper); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; white-space: nowrap; }
+.d520 .cap { font-size: 18px; color: var(--ink-2); line-height: 1.6; }
+.d520 .cap b { color: var(--ink); }
+.s21-cats { display: grid; grid-template-columns: 1.15fr 1.15fr 1fr 0.85fr 1fr; gap: 16px; }
+.s21-cats .card { padding: 16px 20px; display: flex; flex-direction: column; gap: 6px; }
+.s21-cats .card h3 { font-size: 22.5px; line-height: 1.5; margin: 0; }
+.s21-cats .card p { font-size: 19.5px; line-height: 1.72; }
+.s21-cats .card.hot { border: 2.5px solid var(--ink); }
+.s21-cats .card.hot h3::after { content: ''; display: inline-block; width: 12px; height: 12px; background: var(--ink); border-radius: 3px; margin-right: 10px; }
+.vbars { display: flex; align-items: flex-end; gap: 12px; height: 150px; margin-top: auto; padding-top: 22px; border-bottom: 1.5px solid var(--ink-3); }
+.vbars .vb { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
+.vbars .vbar-fill { width: 100%; border-radius: 6px 6px 0 0; position: relative; }
+.vbars .vbar-fill b { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); font-size: 18px; }
+.vlabels { display: flex; gap: 12px; }
+.vlabels span { flex: 1; text-align: center; font-size: 14px; line-height: 1.35; color: var(--ink-2); padding-top: 4px; }
+
+/* ===========================================
+   SLIDE 22 · ANSWERS
+   =========================================== */
+.s22 { display: grid; grid-template-columns: 470px 1fr 500px; gap: 22px; height: 100%; }
+.s22 .card { display: flex; flex-direction: column; gap: 10px; padding: 20px 24px; }
+.s22 .qh { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.s22 .qh .qn { padding: 0 14px; height: 42px; border-radius: 10px; background: var(--pink); font-weight: 800; display: grid; place-items: center; font-size: 22px; }
+.s22 .qh h3 { margin: 0; font-size: 27px; }
+.s22 ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.s22 li { font-size: 21.5px; line-height: 1.75; padding-right: 22px; position: relative; }
+.s22 li::before { content: ''; position: absolute; right: 2px; top: 15px; width: 8px; height: 8px; border-radius: 1px; background: var(--fire); }
+.s22 li b { color: var(--ink); }
+.s22 .p2 svg { width: 100%; height: 300px; display: block; }
+.alg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 17px; color: var(--ink-2); font-weight: 600; }
+.alg > span { display: inline-flex; align-items: center; gap: 8px; }
+.alg i { display: inline-block; width: 16px; height: 16px; border-radius: 3px; }
+.alg i.dash { width: 28px; height: 0; border-radius: 0; border-top: 2.5px dashed; }
+.s22 .nums { display: flex; gap: 8px; flex-wrap: wrap; }
+.s22 .nums > span { font-size: 17.5px; font-weight: 600; background: var(--paper-lo); padding: 2px 12px; border-radius: 8px; }
+
+/* ===========================================
+   SLIDE 23 · CONTRIBUTIONS
+   =========================================== */
+.s23 { display: flex; flex-direction: column; gap: 22px; height: 100%; }
+.s23-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.s23-cards .card { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px; min-height: 290px; }
+.s23-cards .card .num-badge { width: 54px; height: 54px; font-size: 28px; background: var(--fire); }
+.s23-cards .card p { font-size: 24px; line-height: 1.8; }
+.s23-cards .card p b { color: var(--ink); font-weight: 800; }
+.s23-sub { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.s23-sub .lbl { font-weight: 800; font-size: 25px; }
+.s23-sub .chip { font-size: 21.5px; }
+.s23-note { background: var(--ink); color: var(--paper); border-radius: 16px; padding: 18px 32px; font-size: 24px; line-height: 1.8; }
+.s23-note strong { color: var(--pink); }
+.loop { display: grid; grid-template-columns: 1.3fr 60px 1fr 60px 1.3fr 60px 1fr; align-items: center; position: relative; padding-bottom: 38px; }
+.loop .nd { border-radius: 14px; padding: 12px 18px; text-align: center; font-weight: 800; font-size: 25px; line-height: 1.5; }
+.loop .nd small { display: block; font-weight: 500; font-size: 20px; }
+.loop .nd.m { background: #E8E6E1; border: 1.5px solid #B9B5AC; }
+.loop .nd.s { background: var(--pink-lo); border: 1.5px solid var(--pink); }
+.loop .nd.r { background: var(--fire); color: #fff; }
+.loop .nd.c { background: var(--moss); color: #fff; }
+.loop .arw { justify-self: center; width: 48px; }
+.loop svg.back { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; overflow: visible; }
+
+/* ===========================================
+   SLIDE 24 · CONSIDERATIONS + FUTURE WORK
+   =========================================== */
+.s24 { display: grid; grid-template-columns: 1fr 600px; gap: 30px; height: 100%; }
+.s24-cards { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 20px; }
+.s24-cards .card { display: flex; flex-direction: column; gap: 14px; padding: 26px 30px; }
+.s24-cards .card .top { display: flex; align-items: center; gap: 18px; }
+.s24-cards .card h3 { margin: 0; font-size: 31px; }
+.s24-cards .card p { font-size: 24.5px; line-height: 1.8; }
+.s24-cards .ic-badge { width: 76px; height: 76px; font-size: 40px; }
+.s24-cards .card:nth-child(2) .ic-badge { background: var(--moss-lo); }
+.s24-cards .card:nth-child(3) .ic-badge { background: var(--fire-lo); }
+.s24-cards .card:nth-child(4) .ic-badge { background: var(--paper-lo); }
+.road { background: var(--ink); color: var(--paper); border-radius: 18px; padding: 24px 30px; position: relative; display: flex; flex-direction: column; }
+.road h3 { font-size: 33px; font-weight: 800; margin-bottom: 8px; display: flex; gap: 12px; align-items: center; }
+.road .stops { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-around; padding-right: 72px; }
+.road .stops svg { position: absolute; right: 0; top: 0; width: 56px; height: 100%; overflow: visible; }
+.road .stop { position: relative; font-size: 27px; line-height: 1.65; font-weight: 600; }
+.road .stop .n { position: absolute; right: -72px; top: 50%; transform: translateY(-50%); width: 50px; height: 50px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; font-weight: 900; font-size: 21px; box-shadow: 0 0 0 5px rgba(246, 245, 241, .15); }
+.road .stop:last-child .n { background: var(--fire); color: #fff; }
+
+/* ===========================================
+   SLIDE 25 · CLOSING
+   =========================================== */
+.s25 { position: absolute !important; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 50px; }
+.s25 .art { width: 1080px; height: 720px; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 70px rgba(20, 36, 59, .28), 0 6px 18px rgba(20, 36, 59, .14); }
+.s25 .art img { width: 100%; height: 100%; object-fit: cover; display: block; max-width: none; max-height: none; }
+.s25 .line { margin-top: 44px; font-size: 54px; font-weight: 800; line-height: 1.5; text-align: center; }
+.s25 .line .acc { color: var(--fire); }
+/* corpus-style tag above the phrase: bracket + MRW direct label */
+.s25 .line .mrw { position: relative; display: inline-block; border-top: 2.5px solid var(--fire); padding-top: 4px; }
+.s25 .line .mrw::before { content: ''; position: absolute; top: -2.5px; right: 0; left: 0; height: 12px; border-left: 2.5px solid var(--fire); border-right: 2.5px solid var(--fire); }
+.s25 .line .mrw::after { content: attr(data-tag); position: absolute; top: -36px; left: 50%; transform: translateX(-50%); font: 700 18px/1.5 var(--mono); direction: ltr; background: var(--pink); color: var(--ink); padding: 0 10px; border-radius: 5px; white-space: nowrap; }
+.s25 .line { margin-top: 72px; }
+.s25 .art { width: 1040px; height: 693px; }
+.s25 .src { margin-top: 10px; font-size: 22px; color: var(--ink-3); }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress + edit toggle
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--fire); z-index: 1001; transition: width .4s var(--ease); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; width: 44px; height: 44px; border-radius: 10px; border: 0; background: var(--ink); color: var(--paper); font-size: 20px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--fire); }
+body.editing [contenteditable="true"]:hover { outline: 2px dashed var(--fire); outline-offset: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ===========================================
+     ICON SPRITE (stroke icons, 24×24)
+     =========================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-docs" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10 8h7M10 11.5h7M10 15h4" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.5 7.5h15M4.5 16.5h15"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="8" ry="3.2"/><path d="M4 7v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V7"/><path d="M4 12v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9 12 4l10 5-10 5z"/><path d="M6 11v5c0 1.6 2.7 3 6 3s6-1.4 6-3v-5"/><path d="M22 9v6"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2h-1"/><path d="M6 8h9M6 12h9M6 16h5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5c3-1.3 6-1.3 9 .7 3-2 6-2 9-.7v13c-3-1.3-6-1.3-9 .7-3-2-6-2-9-.7z"/><path d="M12 6.2v13"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21M9 21h6"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-refine" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M14 14.2c.8-.4 1.6-.6 2.5-.6 2.8 0 5 2 5 5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.6 8-8 9-4.4-1-8-4-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="m9.5 3.8 2.5 2 2.5-2M9.5 20.2l2.5-2 2.5 2M4 10.5l3-.5-1-3M20 13.5l-3 .5 1 3M4 13.5l3 .5-1 3M20 10.5l-3-.5 1-3"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></symbol>
+    <symbol id="i-rules" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h7"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="m10.5 12-2 2.5 2 2.5M14.5 12l2 2.5-2 2.5"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 20c0-9 5.5-15 15-15 0 9.5-5.5 15-14 15z"/><path d="M5 20 14 11"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12"/><path d="M7.5 3v2.5c0 3 4.5 4.5 4.5 6.5s-4.5 3.5-4.5 6.5V21M16.5 3v2.5c0 3-4.5 4.5-4.5 6.5s4.5 3.5 4.5 6.5V21"/><path d="M9.5 19h5" stroke-width="2.4"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></symbol>
+    <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><circle cx="12" cy="13" r="2"/><path d="M12 7.4V11M10.4 14.2 6.8 16.4M13.6 14.2l3.6 2.2M7.4 18h9.2"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  </defs>
+</svg>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- =========================================================
+     SLIDE 1 · TITLE
+     ========================================================= -->
+<section class="slide active" aria-label="اسلاید ۱">
+  <div class="s1-art"><img src="painting_bg.png" alt="نقاشی برف روی آتش زیر شکوفه‌های گیلاس"></div>
+  <div class="s1-text">
+    <div class="petals reveal"><i></i><i></i><i></i></div>
+    <h1 class="reveal">شناسایی خودکار استعاره به کمک مدل‌های زبانی بزرگ</h1>
+    <div class="rule reveal"></div>
+    <p class="author reveal">پژوهشگر: <b>محمدسعید میری</b></p>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 2 · PROBLEM STATEMENT
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲">
+  <header class="hd reveal"><h2>بیان مسئله</h2></header>
+  <div class="body">
+    <div class="s2-chain">
+      <article class="card s2-card reveal">
+        <div class="top"><span class="num-badge">۱</span><h3>استعاره پدیده‌ای همیشه‌باش است</h3></div>
+        <p>استعاره مفهوم‌سازی غیرمستقیمِ متجلّی در زبان است، که در عین حال فرایندی شناختی و معناساز نیز هست (استین، ۲۰۰۷؛ کُلستن، ۲۰۲۳) و به ادبیات محدود نمی‌شود:</p>
+        <div class="example">«قیمت‌ها <mark>بالا رفت</mark>»</div>
+      </article>
+      <div class="arrowcell reveal"><svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg></div>
+      <article class="card s2-card reveal">
+        <div class="top"><span class="num-badge">۲</span><h3>مدل‌های زبانیِ کنونی پیشرفت‌های بسیاری کرده‌اند</h3></div>
+        <p>مدل‌های زبانی اکنون می‌توانند جنبه‌هایی از زبان را درک کنند که دهه‌های گذشته به‌سختی می‌توانستند (مثلاً، راهبردهای مختلف عذرخواهی، کنایه، نفرت‌پراکنی). با این حال، درک استعاره هنوز برایشان دشوار است.</p>
+      </article>
+      <div class="arrowcell reveal"><svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg></div>
+      <article class="card s2-card reveal">
+        <div class="top"><span class="num-badge">۳</span><h3>تحلیل دستی استعاره در مقیاس بزرگ ممکن نیست</h3></div>
+        <p>برچسب‌گذاری صدها هزار یا میلیون‌ها واژه زمان‌بر، هزینه‌بر، و توان‌فرساست. چنین پروژه‌هایی یا هیچ‌وقت انجام نمی‌شوند یا با دستمزد ناعادلانه انجام می‌شوند.</p>
+      </article>
+    </div>
+    <div class="s2-conv reveal">
+      <svg viewBox="0 0 1728 72" preserveAspectRatio="none">
+        <path d="M267 4V34H1461V4M864 34V62" fill="none" stroke="#8B2635" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M855 58l9 12 9-12z" fill="#8B2635"/>
+      </svg>
+    </div>
+    <article class="card s2-sol reveal">
+      <span class="ic-badge"><svg class="ic"><use href="#i-bulb"/></svg></span>
+      <p><strong>راه‌حل:</strong> استفاده از روش‌های تازه‌ی مبتنی بر مدل‌های زبانی بزرگ (<bdi>LLMs</bdi>) برای شناسایی و تفسیر استعاره، امکان بالقوه‌ای است که می‌تواند استعاره‌پژوهی را اگر نه تماماً خودکار، که دست‌کم نیمه‌خودکار کند.</p>
+    </article>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 3 · SIGNIFICANCE
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۳">
+  <header class="hd reveal"><h2>اهمیت پژوهش</h2></header>
+  <div class="body">
+    <div class="s3-grid">
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-target"/></svg></span><h3>افزایش دقت تکالیف زبانی</h3></div><p>شناسایی استعاره کیفیت بسیاری از تکالیف پردازش زبان طبیعی را بالا می‌برد.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-docs"/></svg></span><h3>خلأ پیکره‌های فارسی</h3></div><p>فارسی پیکره‌ی برچسب‌خورده‌ی استاندارد استعاره کم دارد و برچسب‌گذاری دستی نیز به‌سادگی میسر نیست.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-globe"/></svg></span><h3>غنی‌کردن منابع فارسی</h3></div><p>فارسی زبانی کم‌منبع است. فراهم‌کردن چنین منابعی گامی در جهت غنای علوم انسانی دیجیتال در فارسی است.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-layers"/></svg></span><h3>پژوهش نظریه‌بنیاد</h3></div><p>چارچوب‌های نظری مختلف را می‌توان از طریق راهبردهای رایج یادگیری مدل‌های زبانی بزرگ پیاده‌سازی کرد.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-coin"/></svg></span><h3>کاهش هزینه</h3></div><p>دیگر به تیم بزرگ برچسب‌گذار، برنامه‌نویس، و سخت‌افزار گران‌قیمت نیازی نیست.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-search"/></svg></span><h3>نقش تازه‌ی پژوهشگر</h3></div><p>کار تکراری به مدل سپرده می‌شود و پژوهشگر روی تحلیل کیفی، تحلیل خطا، و نظریه‌پردازی تمرکز می‌کند.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 4 · AIMS AND RESEARCH QUESTIONS
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۴">
+  <header class="hd reveal"><h2>اهداف و پرسش‌های پژوهش</h2></header>
+  <div class="body s4">
+    <div class="card reveal">
+      <h3><svg class="ic"><use href="#i-flag"/></svg>اهداف</h3>
+      <ol>
+        <li><span class="num-badge">۱</span><span>ساخت پیکره‌ی استعاره‌ی فارسی بر پایه‌ی میپفو. داده‌های موجود یا کوچک‌اند یا فقط از متون خبری‌اند: میری (۱۴۰۲الف، ۱۴۰۲ب)، <bdi>LCC</bdi> (مولر و همکاران، ۲۰۱۶)، بختیاری و ایروانی (۲۰۲۵).</span></li>
+        <li><span class="num-badge">۲</span><span>معرفی و ارزیابی روشی خودکار برای شناسایی استعاره به کمک مدل‌های زبانی بزرگ، که هم به نیازها در تکالیف پردازش زبان طبیعی توجه داشته باشد و هم بتواند ابزاری برای خودکارسازی (یا نیمه‌خودکارسازی) شناسایی استعاره در مقیاسی بزرگ باشد.</span></li>
+      </ol>
+    </div>
+    <div class="card reveal">
+      <h3><svg class="ic"><use href="#i-q"/></svg>پرسش‌ها</h3>
+      <div class="q"><span class="qn">پ‌پ۱</span><span>چه چالش‌هایی در فرایند ساخت پیکره یا مجموعه‌داده‌ی برچسب‌خورده‌ی استعاره‌ی فارسی (با حجم و تنوع موضوعی مناسب) وجود دارد؟</span></div>
+      <div class="q"><span class="qn">پ‌پ۲</span><span>مدل شناسایی استعاره‌ی پژوهش حاضر چه میزان دقت دارد؟ در چه مواردی تشخیص مدل با تشخیص برچسب‌گذار انسانی تفاوت داشت؟</span></div>
+      <div class="q"><span class="qn">پ‌پ۳</span><span>داده‌های زبان فارسی چه چالش‌هایی در فرایند شناسایی خودکار استعاره برای مدل پیشنهادی پژوهش حاضر ایجاد می‌کنند؟</span></div>
+      <div class="explore"><svg class="ic"><use href="#i-route"/></svg>پژوهش اکتشافی؛ فرضیه‌ی ازپیش‌تعیین‌شده ندارد</div>
+      <div class="expect">
+        <div class="lbl">انتظارهای پیشینه برای پ۳:</div>
+        <div class="chips">
+          <span class="chip">دشواری تقطیع فعل و اسم مرکب (عاصی و همکاران، ۱۴۰۱؛ میری، ۱۴۰۲الف)</span>
+          <span class="chip">دشواری رجوع به فرهنگ لغت</span>
+          <span class="chip">خطای مدل‌های زبانی بزرگ در تعیین معنای پایه‌ای (فولی و همکاران، ۲۰۲۶؛ هوانگ و لیو، ۲۰۲۶)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 5 · THEORETICAL APPROACHES TO METAPHOR
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۵">
+  <header class="hd reveal"><h2>رویکردهای نظری به استعاره</h2></header>
+  <div class="body s5">
+    <div class="s5-small">
+      <article class="card reveal"><h3>تشبیه</h3><p>استعاره تشبیهی فشرده است: «الف مانند ب است» ← «الف ب است».</p><div class="names">(سیسرو، کوئین‌تیلیان، سکاکی، جرجانی، تفتازانی، بیردزلی، فوگلین)</div></article>
+      <article class="card reveal"><h3>تعاملی</h3><p>استعاره داد-و-ستد اندیشه‌هاست و مستعارٌله و مستعارٌمنه هر دو در ساخت معنا سهم دارند.</p><div class="names">(ریچاردز، بلک)</div></article>
+      <article class="card reveal"><h3>گرایسی</h3><p>استعاره در نیت گوینده و تلویح است، نه در معنای واژه‌ها.</p><div class="names">(گرایس، سرل، مارتینیک)</div></article>
+      <article class="card reveal"><h3>غیرشناختی</h3><p>معنای استعاری وجود ندارد. آنچه هست اثر روان‌شناختی یا اثر قاب‌بندی است.</p><div class="names">(دیویدسن، موران)</div></article>
+    </div>
+    <article class="card s5-main reveal">
+      <h3>شناختی <span class="star">★ چارچوب این پژوهش</span></h3>
+      <p>استعاره اساساً به تفکر مربوط است و آنچه در زبان می‌بینیم، بازنمایی تفکر استعاری است. استعاره نگاشتی از حوزه‌ی مبدأ (عینی‌تر) به حوزه‌ی مقصد (انتزاعی‌تر) است و استعاره‌های متعارف را هم پوشش می‌دهد.</p>
+      <div class="chips"><span class="chip">رویکردهای دیگر:</span><span class="chip">چندفضایی</span><span class="chip">گنجانش طبقه‌ای</span><span class="chip">دوره‌ی استعاره</span></div>
+      <div class="s5-map">
+        <div class="row h"><div class="dom">سفر<small>مبدأ</small></div><svg class="arw" viewBox="0 0 64 24"><path d="M62 12H4M12 4 4 12l8 8"/></svg><div class="dom">عشق<small>مقصد</small></div></div>
+        <div class="row"><div class="pill src">مسافران</div><svg class="arw" viewBox="0 0 64 24"><path d="M62 12H4M12 4 4 12l8 8"/></svg><div class="pill tgt">عاشقان</div></div>
+        <div class="row"><div class="pill src">مسیر</div><svg class="arw" viewBox="0 0 64 24"><path d="M62 12H4M12 4 4 12l8 8"/></svg><div class="pill tgt">رابطه</div></div>
+        <div class="row"><div class="pill src">مقصد</div><svg class="arw" viewBox="0 0 64 24"><path d="M62 12H4M12 4 4 12l8 8"/></svg><div class="pill tgt">هدف مشترک</div></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 6 · FROM CRITIQUE TO OPERATIONALISATION
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۶">
+  <header class="hd reveal"><h2>چارچوب نظری: از نقد تا عملیاتی‌سازی</h2></header>
+  <div class="body s6">
+    <article class="card s6-crit reveal">
+      <h3>نقد استین (۲۰۰۷، ۲۰۱۴) به رویکرد دو-حوزه‌ای</h3>
+      <p>این رویکرد به شمّ پژوهشگر و مثال‌های دست‌چین متکی است و تحلیل را <b class="hl-fire">بالا-به-پایین</b> انجام می‌دهد. رویکرد پیکره‌ای تحلیل را <b class="hl-fire">پایین-به-بالا</b> و از رفتار صورت زبانی در پیکره شروع می‌کند.</p>
+      <div class="s6-arrows">
+        <div class="va down">
+          <svg viewBox="0 0 70 190"><path d="M35 6V176" stroke="#14243B" stroke-width="6" stroke-linecap="round"/><path d="M14 152 35 182 56 152" fill="none" stroke="#14243B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="lab">بالا-به-پایین</div><div class="sub">رویکرد دو-حوزه‌ای</div>
+        </div>
+        <div class="va up">
+          <svg viewBox="0 0 70 190"><path d="M35 184V14" stroke="#3E6E73" stroke-width="6" stroke-linecap="round"/><path d="M14 38 35 8 56 38" fill="none" stroke="#3E6E73" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="lab">پایین-به-بالا</div><div class="sub">رویکرد پیکره‌ای</div>
+        </div>
+      </div>
+    </article>
+    <div class="s6-right">
+      <div class="reveal">
+        <h3>سه تمایز در عملیاتی‌سازی استعاره</h3>
+        <div class="cap">(گزینه‌ی انتخاب‌شده در این پژوهش برجسته است)</div>
+      </div>
+      <div class="toggles reveal">
+        <div class="toggle"><span>دستور</span><span class="on">کاربرد</span></div>
+        <div class="toggle"><span class="on">زبان</span><span>اندیشه</span></div>
+        <div class="toggle"><span class="on">نشانه</span><span>رفتار</span></div>
+      </div>
+      <div class="reveal">
+        <div class="small muted" style="margin-bottom:8px">مثال‌های دستور در برابر کاربرد (در سطح دستور غیراستعاری، در سطح کاربرد استعاری):</div>
+        <div class="s6-table">
+          <div class="tr th"><div>مثال</div><div>دستور ← کاربرد</div></div>
+          <div class="tr"><div>«مود جمع رو آورد پایین»</div><div class="flip"><span class="a">غیراستعاری</span><svg class="arw" viewBox="0 0 36 16"><path d="M34 8H3M9 3 3 8l6 5"/></svg><span class="b">استعاری</span></div></div>
+          <div class="tr"><div>«رو ابرام»</div><div class="flip"><span class="a">غیراستعاری</span><svg class="arw" viewBox="0 0 36 16"><path d="M34 8H3M9 3 3 8l6 5"/></svg><span class="b">استعاری</span></div></div>
+          <div class="tr"><div>«سونامی سرطان»</div><div class="flip"><span class="a">غیراستعاری</span><svg class="arw" viewBox="0 0 36 16"><path d="M34 8H3M9 3 3 8l6 5"/></svg><span class="b">استعاری</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 7 · MIPVU
+     Flowchart boxes are absolutely positioned in LTR pixel space
+     (container 1728×540) so the SVG wires can line up with them.
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۷">
+  <header class="hd reveal"><h2>روال شناسایی استعاره‌ی دانشگاه آزاد آمستردام (میپفو، <bdi>MIPVU</bdi>)</h2></header>
+  <div class="body">
+    <div class="tl reveal">
+      <div class="node"><div class="dot"></div><div class="t">استین (۱۹۹۹)</div></div>
+      <div class="node"><div class="dot"></div><div class="t">استین (۲۰۰۲) و کریسپ و همکاران (۲۰۰۲)</div></div>
+      <div class="node"><div class="dot"></div><div class="t"><bdi>MIP</bdi>، گروه پراگلجز (۲۰۰۷): روشی صریح، نظام‌مند و تکرارپذیر</div></div>
+      <div class="node hot"><div class="dot"></div><div class="t"><bdi>MIPVU</bdi>، استین و همکاران (۲۰۱۰)</div></div>
+    </div>
+    <div class="flow7">
+      <svg class="wires reveal" viewBox="0 0 1728 540">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#3F5068"/></marker>
+          <marker id="ahf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#8B2635"/></marker>
+        </defs>
+        <g fill="none" stroke="#3F5068" stroke-width="2.4">
+          <path d="M1348 205H1292"/>
+          <path d="M1292 58V472"/>
+          <path d="M1292 58H1226" marker-end="url(#ah)"/>
+          <path d="M1292 196H1226" marker-end="url(#ah)"/>
+          <path d="M1292 334H1226" marker-end="url(#ah)"/>
+          <path d="M1292 472H1226" marker-end="url(#ah)"/>
+          <path d="M520 58H448" marker-end="url(#ah)"/>
+          <path d="M520 196H448" marker-end="url(#ah)"/>
+          <path d="M520 334H448" marker-end="url(#ah)"/>
+          <path d="M520 472H448" marker-end="url(#ah)"/>
+        </g>
+        <g fill="none" stroke="#8B2635" stroke-width="2.6" stroke-dasharray="7 6">
+          <path d="M1580 270V342" marker-end="url(#ahf)"/>
+          <path d="M1348 410C1310 410 1300 380 1296 330" marker-end="url(#ahf)"/>
+        </g>
+      </svg>
+      <div class="bx step reveal" style="left:1348px;top:140px;width:380px;height:130px"><span class="num-badge">۱</span><span>بررسی متن واژه‌به‌واژه برای یافتن واژه‌های مرتبط با استعاره (<bdi>MRW</bdi>)</span></div>
+      <div class="bx step six reveal" style="left:1348px;top:345px;width:380px;height:130px"><span class="num-badge">۶</span><span>اگر واژه نوساخته باشد، اجزایش جداگانه با گام‌های ۲ تا ۵ بررسی می‌شوند.</span></div>
+      <div class="bx cond reveal" style="left:520px;top:8px;width:700px;height:100px"><span class="num-badge">۲</span><span>نگاشت میان‌حوزه‌ای غیرمستقیم نسبت به معنای پایه‌ای‌تر</span></div>
+      <div class="bx cond reveal" style="left:520px;top:146px;width:700px;height:100px"><span class="num-badge">۳</span><span>نگاشت میان‌حوزه‌ای مستقیم</span></div>
+      <div class="bx cond reveal" style="left:520px;top:284px;width:700px;height:100px"><span class="num-badge">۴</span><span>جایگزینی واژگانی-دستوری که به واژه‌ای استعاری ارجاع می‌دهد</span></div>
+      <div class="bx cond reveal" style="left:520px;top:422px;width:700px;height:100px"><span class="num-badge">۵</span><span>واژه‌ای که خبر از نگاشت احتمالی می‌دهد</span></div>
+      <div class="bx out ind reveal" style="left:0;top:8px;width:440px;height:100px">استعاره‌ی غیرمستقیم</div>
+      <div class="bx out dir reveal" style="left:0;top:146px;width:440px;height:100px">استعاره‌ی مستقیم</div>
+      <div class="bx out impl reveal" style="left:0;top:284px;width:440px;height:100px">استعاره‌ی ضمنی</div>
+      <div class="bx out flag reveal" style="left:0;top:422px;width:440px;height:100px">نشان استعاره</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 8 · MIPVU ACROSS LANGUAGES + METAPHOR CORPORA
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۸">
+  <header class="hd reveal"><h2>میپفو در زبان‌ها و پیکره‌های استعاره</h2></header>
+  <div class="body s8">
+    <div class="frame reveal">
+      <div class="lbl"><svg class="ic"><use href="#i-globe"/></svg>میپفو در زبان‌های دیگر</div>
+      <div class="chips">
+        <span class="chip">انگلیسی</span><span class="chip">هلندی</span><span class="chip">فرانسوی</span><span class="chip">آلمانی</span><span class="chip">دانمارکی</span><span class="chip">نروژی</span><span class="chip">فنلاندی</span><span class="chip">سوئدی</span><span class="chip">صربی</span><span class="chip">لهستانی</span><span class="chip">لیتوانیایی</span><span class="chip">ازبکی</span><span class="chip">لسوتو</span><span class="chip">چینی</span><span class="chip">مجاری</span><span class="chip">روسی</span><span class="chip">کروات</span><span class="chip">اسلونیایی</span>
+      </div>
+    </div>
+    <div class="frame hot reveal">
+      <div class="lbl">میپفو در فارسی</div>
+      <div class="chips"><span class="chip">عاصی و همکاران (۱۴۰۱)</span><span class="chip">میری (۱۴۰۲الف، ۱۴۰۲ب)</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="lbl"><svg class="ic"><use href="#i-db"/></svg>پیکره‌ها</div>
+      <div class="chips" style="align-items:center"><span class="small">نخستین پیکره</span><span class="chip first"><bdi>VUAMC</bdi></span><span class="small" style="margin-right:16px">پیکره‌های مبتنی بر میپفو:</span><span class="chip">هلندی</span><span class="chip">چینی</span><span class="chip">کروات</span><span class="chip">اسلوونیایی</span><span class="chip">ایتالیایی</span></div>
+      <div class="chips" style="align-items:center;margin-top:12px"><span class="small">مجموعه‌داده‌های دیگر:</span><span class="chip"><bdi>TroFi</bdi></span><span class="chip"><bdi>TSV</bdi></span><span class="chip"><bdi>MOH-X</bdi></span><span class="chip"><bdi>MOH</bdi></span><span class="chip"><bdi>LCC</bdi></span></div>
+    </div>
+    <div class="frame hot reveal">
+      <div class="lbl">فارسی</div>
+      <div class="chips"><span class="chip"><bdi>LCC</bdi></span><span class="chip">پیکره‌ی بختیاری و ایروانی (۲۰۲۵)</span></div>
+      <div class="sub">۳۰ هزار موردواژه از متون خبری</div>
+    </div>
+    <div class="s8-compare reveal">
+      <div class="cmp-row a"><div class="nm">بختیاری و ایروانی (۲۰۲۵)</div><div class="cmp-track"><div class="bar-fill" style="--w:20%">۳۰ هزار موردواژه</div></div></div>
+      <div class="cmp-row b"><div class="nm">پرمت ۱٫۰</div><div class="cmp-track"><div class="bar-fill" style="--w:80%;--d:.7s">۱۲۰ هزار موردواژه</div><span class="x4">×۴ حدود چهار برابر</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 9 · COMPUTATIONAL APPROACHES
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۹">
+  <header class="hd reveal"><h2>رویکردهای رایانشی به استعاره</h2></header>
+  <div class="body">
+    <div class="s9-tl reveal">
+      <div class="st">منابع واژگانی</div>
+      <div class="st">روش‌های آماری و یادگیری ماشین</div>
+      <div class="st">شبکه‌های عصبی و جاسازی واژه</div>
+      <div class="st hot">مدل‌های زبانی بزرگ</div>
+    </div>
+    <div class="reveal" style="font-weight:800;font-size:30px;margin-bottom:18px">پژوهش‌های مبتنی بر مدل‌های زبانی بزرگ:</div>
+    <div class="s9-cl">
+      <div class="frame theory reveal">
+        <div class="lbl"><svg class="ic"><use href="#i-layers"/></svg>نظریه‌بنیاد</div>
+        <div class="chips">
+          <span class="chip">آویلا، ۲۰۲۶</span><span class="chip">باس و همکاران، ۲۰۲۶</span><span class="chip">دباکر و همکاران، ۲۰۲۳</span><span class="chip">فولی و همکاران، ۲۰۲۶</span><span class="chip">هوانگ و لیو، ۲۰۲۶</span><span class="chip">ژُهانسن، ۲۰۲۶</span><span class="chip">کرامر، ۲۰۲۵</span><span class="chip">لیانگ و همکاران، ۲۰۲۵</span><span class="chip">لین و همکاران، ۲۰۲۴</span><span class="chip">پتیچک، ۲۰۲۵</span><span class="chip">پوراویان و همکاران، ۲۰۲۴</span><span class="chip">ریمان و شفلر، <bdi>۲۰۲۵a</bdi> و <bdi>۲۰۲۵b</bdi></span><span class="chip">سانچس-مُنترو و همکاران، ۲۰۲۵</span><span class="chip">شائو و همکاران، ۲۰۲۴</span><span class="chip">واخویاک و گرومان، ۲۰۲۳</span><span class="chip">وانگ و همکاران، ۲۰۲۵</span><span class="chip">وو، ۲۰۲۶</span>
+        </div>
+      </div>
+      <div class="frame plain reveal">
+        <div class="lbl"><svg class="ic"><use href="#i-cpu"/></svg>غیرنظری</div>
+        <div class="chips"><span class="chip">ایچین و همکاران، ۲۰۲۴</span><span class="chip">لی و همکاران، ۲۰۲۴</span><span class="chip">یانگ و همکاران، ۲۰۲۴</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 10 · PERMET 1.0
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۰">
+  <header class="hd reveal"><h2>پیکره‌ی استعاره‌ی فارسی، پرمت ۱٫۰ (<bdi>PerMet 1.0</bdi>)</h2></header>
+  <div class="body s10">
+    <div class="s10-big reveal">
+      <div class="counter" data-to="120259">۰</div>
+      <div class="unit">موردواژه</div>
+      <div class="sub">(۹۸٬۷۹۲ واحد واژگانی)</div>
+    </div>
+    <div class="s10-reg reveal">
+      <div class="lbl">پنج سیاق، هر کدام حدود ۲۵ هزار موردواژه</div>
+      <div class="reg-bar">
+        <div><svg class="ic"><use href="#i-cap"/></svg>دانشگاهی</div>
+        <div><svg class="ic"><use href="#i-news"/></svg>خبری</div>
+        <div><svg class="ic"><use href="#i-book"/></svg>داستانی</div>
+        <div><svg class="ic"><use href="#i-chat"/></svg>شبکه‌های اجتماعی</div>
+        <div><svg class="ic"><use href="#i-mic"/></svg>گفتاری</div>
+      </div>
+    </div>
+    <div class="s10-bottom">
+      <article class="card reveal"><span class="ic-badge"><svg class="ic"><use href="#i-code"/></svg></span><p>برچسب‌گذاری بر پایه‌ی نسخه‌ی فارسی شیوه‌نامه‌ی میپفو (میری، ۱۴۰۲الف) و در قالب <bdi>CoNLL-U Plus</bdi></p></article>
+      <article class="card reveal"><div class="people"><svg class="ic"><use href="#i-person"/></svg><svg class="ic"><use href="#i-person"/></svg><svg class="ic"><use href="#i-person"/></svg><svg class="ic"><use href="#i-person"/></svg><svg class="ic"><use href="#i-person"/></svg></div><p>پنج برچسب‌گذار دانش‌آموخته‌ی رشته‌های مرتبط با زبان‌شناسی</p></article>
+      <article class="card reveal">
+        <p style="font-weight:800">فرهنگ‌های مرجع:</p>
+        <div class="books">
+          <div class="bk"><svg class="ic"><use href="#i-book"/></svg>فرهنگ زبان‌آموز پیشرفته‌ی فارسی (عاصی، ۱۳۹۸)</div>
+          <div class="bk"><svg class="ic"><use href="#i-book"/></svg>فرهنگ بزرگ سخن (انوری، ۱۳۸۱)</div>
+          <div class="bk"><svg class="ic"><use href="#i-network"/></svg>فارس‌نت (شمس‌فرد و همکاران، ۲۰۱۰)</div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 11 · ANNOTATION PROCESS + RELIABILITY (κ ruler)
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۱">
+  <header class="hd reveal"><h2>فرایند برچسب‌گذاری و پایایی</h2></header>
+  <div class="body">
+    <div class="s11-flow reveal">
+      <div class="stp"><div class="circ"><svg class="ic"><use href="#i-pen"/></svg><span class="num-badge">۱</span></div><div class="t">برچسب‌گذاری مستقل</div></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="stp"><div class="circ"><svg class="ic"><use href="#i-eye"/></svg><span class="num-badge">۲</span></div><div class="t">نظارت و بازخورد</div></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="stp"><div class="circ"><svg class="ic"><use href="#i-refine"/></svg><span class="num-badge">۳</span></div><div class="t">اصلاح و تکمیل</div></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="stp"><div class="circ"><svg class="ic"><use href="#i-group"/></svg><span class="num-badge">۴</span></div><div class="t">بحث گروهی</div></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="stp"><div class="circ"><svg class="ic"><use href="#i-shield"/></svg><span class="num-badge">۵</span></div><div class="t">بازبینی نهایی</div></div>
+    </div>
+    <div class="s11-k reveal">
+      <h3>توافق میان برچسب‌گذاران</h3>
+      <div class="kappa">
+        <div class="kcard k1" style="left:calc(59.4% - 380px);width:580px">
+          <div class="tt">آزمون ۱</div>
+          <div class="mt">آغاز پروژه، پس از آموزش؛ ۱۲۵ واحد واژگانی؛ ۴ برچسب‌گذار</div>
+          <div class="kv">κ = 0.594<span>(متوسط)</span></div>
+        </div>
+        <div class="kcard k2" style="right:0;width:500px">
+          <div class="tt">آزمون ۲</div>
+          <div class="mt">نمونه‌ی تصادفی از ۵ درصد پیکره؛ ۳ برچسب‌گذار</div>
+          <div class="kv">κ = 0.952<span>(تقریباً کامل)</span></div>
+        </div>
+        <div class="klink" style="left:59.4%;top:196px;height:56px"></div>
+        <div class="klink" style="left:95.2%;top:196px;height:56px"></div>
+        <svg class="karc" viewBox="0 0 1728 100" preserveAspectRatio="none">
+          <defs><marker id="ahk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8B2635"/></marker></defs>
+          <path d="M1040 78C1180 10 1500 10 1632 76" fill="none" stroke="#8B2635" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#ahk)"/>
+        </svg>
+        <div class="ktrack"><div>ناچیز</div><div>اندک</div><div>متوسط</div><div>قابل‌توجه</div><div>تقریباً کامل</div></div>
+        <div class="kticks"><span style="left:0;transform:none">0</span><span style="left:20%">0.2</span><span style="left:40%">0.4</span><span style="left:60%">0.6</span><span style="left:80%">0.8</span><span style="left:100%;transform:translateX(-100%)">1</span></div>
+        <div class="kpin p1"></div>
+        <div class="kpin p2"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 12 · TAG GROUPS
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۲">
+  <header class="hd reveal"><h2>دسته‌برچسب‌های استعاره</h2></header>
+  <div class="body s12">
+    <div class="tg g1 reveal">
+      <div class="hd2"><div class="code">LU:TYPE</div><div class="fa">نوع واحد واژگانی</div></div>
+      <div class="it"><span class="code">W</span><span class="d">هر واژه‌ای</span></div>
+      <div class="it"><span class="code">MWE</span><span class="d">عبارت چندکلمه‌ای</span></div>
+      <div class="it"><span class="code">CN</span><span class="d">اسم مرکب</span></div>
+      <div class="it"><span class="code">PART</span><span class="d">جزء عبارت چندکلمه‌ای</span></div>
+      <div class="it"><span class="code">I</span><span class="d">صرف‌نظرشده (علائم سجاوندی، شماره، و غیره)</span></div>
+    </div>
+    <div class="tg g2 reveal">
+      <div class="hd2"><div class="code">MWE:TYPE</div><div class="fa">نوع عبارت چندکلمه‌ای</div></div>
+      <div class="it"><span class="code">LVC.full</span><span class="d">فعل مرکب</span></div>
+      <div class="it"><span class="code">VID</span><span class="d">اصطلاح فعلی</span></div>
+      <div class="it"><span class="code">UNCAT</span><span class="d">سایر موارد</span></div>
+    </div>
+    <div class="tg g3 reveal">
+      <div class="hd2"><div class="code">MRW:TYPE</div><div class="fa">نوع واژه‌ی مرتبط با استعاره</div></div>
+      <div class="it"><span class="code">IND</span><span class="d">غیرمستقیم</span></div>
+      <div class="it"><span class="code">DIR</span><span class="d">مستقیم</span></div>
+      <div class="it"><span class="code">IMPL</span><span class="d">ضمنی</span></div>
+      <div class="it"><span class="code">SIG</span><span class="d">نشان استعاره</span></div>
+    </div>
+    <div class="tg g4 reveal">
+      <div class="hd2"><div class="code">BL:TYPE</div><div class="fa">نوع مورد مرزی</div></div>
+      <div class="it"><span class="code">WIDLII</span><span class="d">مورد مناقشه حتی پس از بحث</span></div>
+      <div class="it"><span class="code">DFMA</span><span class="d">صرف‌نظر به دلیل ناممکن بودن تعیین معنای بافتی</span></div>
+    </div>
+    <div class="tg g5 reveal">
+      <div class="hd2"><div class="code">MFLAG</div><div class="fa">نوع نشان استعاره</div></div>
+      <div class="it"><span class="code">LEX</span><span class="d">واژگانی</span></div>
+      <div class="it"><span class="code">MORPH</span><span class="d">صرفی</span></div>
+      <div class="it"><span class="code">PHRASE</span><span class="d">گروهی</span></div>
+      <div class="it"><span class="code">PSUS</span><span class="d">شبه‌جمله</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 13 · PERSIAN-SPECIFIC ISSUES + CORPUS SAMPLE
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۳">
+  <header class="hd reveal"><h2>مسائل ویژه‌ی فارسی، با یک نمونه از پیکره</h2></header>
+  <div class="body s13">
+    <div class="s13-issues">
+      <article class="card reveal"><h3>فعل مرکب</h3><p>چند موردواژه که یک واقعیت رخدادی را بیان می‌کنند یک واحد واژگانی‌اند. برچسب استعاره به جزء غیرفعلی تعلق می‌گیرد.</p></article>
+      <article class="card reveal"><h3>واژه‌ی چندجزئی</h3><p>چند موردواژه با یک کارکرد گفتمانی یک واحد واژگانی‌اند؛ مثل «افزون بر این»، «به بیانی دیگر»، «از طرفی».</p></article>
+      <article class="card reveal"><h3>اسم مرکب</h3><p>همانند فعل مرکب.</p></article>
+      <article class="card reveal"><h3>واژه‌بست</h3><p>یک واحد واژگانی.</p></article>
+    </div>
+    <div class="s13-ex">
+      <div class="lbl reveal">نمونه (<span class="mono">ACAD_03.116</span>):</div>
+      <div class="toks reveal">
+        <span class="grp" data-label="MWE:UNCAT"><span class="tok"><b>افزون</b><small>1</small></span><span class="tok"><b>بر</b><small>2</small></span><span class="tok"><b>این</b><small>3</small></span></span>
+        <span class="tok p"><b>،</b><small>4 · I</small></span>
+        <span class="tok"><b>مطالعه</b><small>5</small></span>
+        <span class="tok"><b>ترمودینامیکی</b><small>6</small></span>
+        <span class="grp lvc" data-label="LVC.full"><span class="tok m"><b>نشان</b><small>7 · MRW IND</small></span><span class="tok"><b>داد</b><small>8</small></span></span>
+        <span class="tok p"><b>،</b><small>9 · I</small></span>
+        <span class="tok"><b>فرایند</b><small>10</small></span>
+        <span class="tok"><b>جذب</b><small>11</small></span>
+        <span class="tok"><b>داروی</b><small>12</small></span>
+        <span class="tok"><b>دوکسوروبیسین</b><small>13</small></span>
+        <span class="tok m"><b>با</b><small>14 · MRW IND</small></span>
+        <span class="tok"><b>جاذب</b><small>15</small></span>
+        <span class="tok"><b>خودبه‌خودی</b><small>16</small></span>
+        <span class="tok p"><b>،</b><small>17 · I</small></span>
+        <span class="tok"><b>گرمازا</b><small>18</small></span>
+        <span class="tok"><b>و</b><small>19</small></span>
+        <span class="tok m"><b>با</b><small>20 · MRW IND</small></span>
+        <span class="tok"><b>کاهش</b><small>21</small></span>
+        <span class="tok"><b>آنتروپی</b><small>22</small></span>
+        <span class="tok m"><b>همراه</b><small>23 · MRW IND</small></span>
+        <span class="tok"><b>است</b><small>24</small></span>
+        <span class="tok p"><b>.</b><small>25 · I</small></span>
+      </div>
+    </div>
+    <!-- full-width CoNLL-U Plus excerpt (13 columns as given in the brief) -->
+    <div class="conll reveal">
+      <div class="r h"><span>ID</span><span>FORM</span><span>LEMMA</span><span>UPOS</span><span>XPOS</span><span>MISC</span><span>LU</span><span>LU:TYPE</span><span>MWE:TYPE</span><span>MRW</span><span>MRW:TYPE</span><span>BL:TYPE</span><span></span></div>
+      <div class="r"><span>1</span><span class="fa">افزون</span><span class="fa">افزون</span><span>ADJ</span><span>ADJ_AJP</span><span>attachment=ISO</span><span>LU</span><span>MWE</span><span>1:UNCAT</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r"><span>2</span><span class="fa">بر</span><span class="fa">بر</span><span>ADP</span><span>PREP</span><span>attachment=ISO</span><span class="dim">_</span><span>PART</span><span>1</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r"><span>3</span><span class="fa">این</span><span class="fa">این</span><span>PRON</span><span>PR_DEMON</span><span>attachment=ISO|SpaceAfter=No</span><span class="dim">_</span><span>PART</span><span>1</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r p"><span>4</span><span class="fa">،</span><span class="fa">،</span><span>PUNCT</span><span>PUNC</span><span>attachment=ISO</span><span class="dim">_</span><span>I</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r"><span>5</span><span class="fa">مطالعه</span><span class="fa">مطالعه</span><span>NOUN</span><span>N_IANM</span><span>attachment=ISO</span><span>LU</span><span>W</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r"><span>6</span><span class="fa">ترمودینامیکی</span><span class="fa">ترمودینامیکی</span><span>ADJ</span><span>ADJ_AJP</span><span>attachment=ISO</span><span>LU</span><span>W</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r m"><span>7</span><span class="fa">نشان</span><span class="fa">نشان</span><span>NOUN</span><span>N_IANM</span><span>attachment=ISO</span><span>LU</span><span>MWE</span><span>2:LVC.full</span><span>MRW</span><span>IND</span><span class="dim">_</span><span class="dim">_</span></div>
+      <div class="r"><span>8</span><span class="fa">داد</span><span class="fa">داد</span><span>VERB</span><span>V_ACT</span><span>attachment=ISO|SpaceAfter=No</span><span>LU</span><span>PART</span><span>2</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span><span class="dim">_</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 14 · QUANTITATIVE OVERVIEW OF PERMET 1.0
+     Percent values are Persian digits (they are not F1/κ/MCC).
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۴">
+  <header class="hd reveal"><h2>بررسی کمّی پیکره‌ی پرمت ۱٫۰</h2></header>
+  <div class="body s14">
+    <div class="s14-stat reveal"><div class="big">۱۳٫۲٪</div><p>حدود <b>۱۳٫۲ درصد</b> واحدهای واژگانی استعاری‌اند.</p></div>
+    <div class="card s14-note reveal"><span class="ic-badge"><svg class="ic"><use href="#i-book"/></svg></span><p>برخلاف انتظار، سیاق داستانی کمترین سهم استعاره را دارد. دلیل‌ها: محدودیت‌های حقوقی و اخلاقی در جمع‌آوری داده، و سبک نویسندگان آثار انتخاب‌شده.</p></div>
+
+    <div class="chartcard reveal">
+      <div class="ct">درصد استعاره در هر سیاق</div>
+      <div class="hbars" id="regBars">
+        <div class="hb"><span class="n">دانشگاهی</span><div class="trk"><div class="bar-fill" style="--w:89.5%;--d:.5s"><span class="v">۱۹٫۷٪</span></div></div></div>
+        <div class="hb"><span class="n">خبری</span><div class="trk"><div class="bar-fill" style="--w:76.4%;--d:.6s"><span class="v">۱۶٫۸٪</span></div></div></div>
+        <div class="hb"><span class="n">شبکه‌های اجتماعی</span><div class="trk"><div class="bar-fill" style="--w:53.6%;--d:.7s"><span class="v">۱۱٫۸٪</span></div></div></div>
+        <div class="hb"><span class="n">گفتاری</span><div class="trk"><div class="bar-fill" style="--w:44.5%;--d:.8s"><span class="v">۹٫۸٪</span></div></div></div>
+        <div class="hb hot"><span class="n">داستانی</span><div class="trk"><div class="bar-fill" style="--w:33.6%;--d:.9s"><span class="v">۷٫۴٪</span></div></div></div>
+        <div class="meanline" style="right:calc(162px + (100% - 162px) * 0.6)"><span>میانگین کل ۱۳٫۲٪</span></div>
+      </div>
+    </div>
+
+    <div class="chartcard reveal">
+      <div class="ct">انواع استعاره</div>
+      <div class="donut">
+        <div class="dcenter">
+          <svg viewBox="0 0 270 270">
+            <circle cx="135" cy="135" r="105" fill="none" stroke="#EBE8E0" stroke-width="42"/>
+            <circle class="dseg" data-pct="95.2" data-off="0" cx="135" cy="135" r="105" fill="none" stroke="#8B2635" stroke-width="42"/>
+            <circle class="dseg" data-pct="4.5" data-off="95.2" cx="135" cy="135" r="105" fill="none" stroke="#D4B47A" stroke-width="42"/>
+            <circle class="dseg" data-pct="0.3" data-off="99.7" cx="135" cy="135" r="105" fill="none" stroke="#3E6E73" stroke-width="42"/>
+          </svg>
+          <div class="lab"><div>۹۵٫۲٪<small>غیرمستقیم</small></div></div>
+        </div>
+        <div class="lg">
+          <div><i style="background:#8B2635"></i>غیرمستقیم<b>۹۵٫۲٪</b></div>
+          <div><i style="background:#D4B47A"></i>مستقیم<b>۴٫۵٪</b></div>
+          <div><i style="background:#3E6E73"></i>ضمنی<b>۰٫۳٪</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chartcard reveal">
+      <div class="ct">مقوله‌های دستوری<small>طول میله: تعداد واژه‌های استعاری · برچسب: درصد استعاری بودن مقوله</small></div>
+      <div class="hbars">
+        <div class="hb pos"><span class="n">حرف اضافه</span><div class="trk"><div class="bar-fill" style="--w:58%;--d:.5s"><span class="v">۴٬۷۵۹ (۴۲٫۵٪)</span></div></div></div>
+        <div class="hb pos"><span class="n">اسم</span><div class="trk"><div class="bar-fill" style="--w:47.5%;--d:.6s"><span class="v">۳٬۸۹۹ (۱۰٫۵٪)</span></div></div></div>
+        <div class="hb pos"><span class="n">تخصیصگر</span><div class="trk"><div class="bar-fill" style="--w:18.5%;--d:.7s"><span class="v">۱٬۵۲۰ (۶۱٫۲٪)</span></div></div></div>
+        <div class="hb pos"><span class="n">صفت</span><div class="trk"><div class="bar-fill" style="--w:16.7%;--d:.8s"><span class="v">۱٬۳۷۳ (۱۴٫۰٪)</span></div></div></div>
+        <div class="hb pos"><span class="n">فعل</span><div class="trk"><div class="bar-fill" style="--w:8.9%;--d:.9s"><span class="v">۷۳۰ (۵٫۴٪)</span></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 15 · THREE TYPES OF METAPHOR
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۵">
+  <header class="hd reveal"><h2>سه نوع استعاره</h2></header>
+  <div class="body s15">
+    <article class="card reveal">
+      <span class="typechip ind">غیرمستقیم</span>
+      <p class="sent">«با <span class="t-ind">بهره‌جویی</span> از معادله‌های <span class="t-ind">حاکم بر تیر</span> اویلر-برنولی و روش <span class="t-ind">جزء</span> محدود، یک <span class="t-ind">تیر</span> سه‌<span class="t-ind">گرهی</span> رابطه‌<span class="t-ind">سازی</span> می‌گردد.»</p>
+      <div class="anal">
+        <div class="hdx">تحلیل استعاره برای <b>«بهره»</b></div>
+        <div class="st"><span class="k">معنای بافتی</span><span>سود، فایده</span></div>
+        <div class="dn"></div>
+        <div class="st"><span class="k">معنای پایه‌ای</span><span>درآمدی که به علت استفاده از سرمایه پرداخت می‌شود</span></div>
+        <div class="dn"></div>
+        <div class="st"><span class="k">تمایز</span><span>بله</span></div>
+        <div class="dn"></div>
+        <div class="st"><span class="k">نگاشت</span><span>پول یا معامله ← نتیجه‌ی عمل</span></div>
+        <div class="dn"></div>
+        <div class="st dec"><span class="k">تصمیم</span><span class="v">IND</span></div>
+      </div>
+    </article>
+    <article class="card dir reveal">
+      <span class="typechip dir">مستقیم</span>
+      <p class="sent">«از بیرون <span class="t-dir">مثل یک قاضی، جدی</span> و از درون <span class="t-dir">مثل یک دلقک، لوده</span>.»</p>
+    </article>
+    <article class="card impl reveal">
+      <span class="typechip impl">ضمنی</span>
+      <div class="impl-wrap" id="implWrap">
+        <p class="sent">«این کار با استخراج ویژگی‌های مختلف از <span class="ante" id="implAnte">جهش‌ها</span> و استفاده از <span class="t-impl" id="implPro">آن‌ها</span> برای آموزش مدل‌های یادگیری ماشین انجام می‌شود.»</p>
+        <svg id="implSvg"></svg>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 16 · EXPERIMENT DESIGN: DATA + MODELS
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۶">
+  <header class="hd reveal"><h2>شناسایی خودکار استعاره به کمک مدل‌های زبانی بزرگ</h2></header>
+  <div class="body">
+    <div class="s16-data">
+      <p class="reveal"><b>داده‌ها:</b> نیمی از پرمت ۱٫۰، یعنی ۳٬۶۶۰ جمله، با تقسیم ۷۰ درصد تمرین، ۱۵ درصد اعتبارسنجی و ۱۵ درصد آزمون.</p>
+      <div class="split reveal">
+        <div class="a"><span class="e">train · 70%</span><span class="f">تمرین</span></div>
+        <div class="b"><span class="e">val · 15%</span><span class="f">اعتبارسنجی</span></div>
+        <div class="c"><span class="e">test · 15%</span><span class="f">آزمون</span></div>
+      </div>
+    </div>
+    <div class="mgroup reveal">
+      <div class="gl"><bdi>API</bdi><small>(وزن‌بسته)</small></div>
+      <div class="mcards">
+        <div class="mcard"><div class="sw" style="background:#1F5C99"></div><div class="in"><div class="nm">gemini-3.8-flash</div><div class="pv"><img class="logo" src="logos/gemini.png" alt="Gemini">Google</div></div></div>
+        <div class="mcard"><div class="sw" style="background:#8CB8E3"></div><div class="in"><div class="nm">gemini-3.5-flash-lite</div><div class="pv"><img class="logo" src="logos/gemini.png" alt="Gemini">Google</div></div></div>
+        <div class="mcard"><div class="sw" style="background:#A3333A"></div><div class="in"><div class="nm">gpt-6.1-terra</div><div class="pv"><img class="logo" src="logos/gpt.png" alt="OpenAI">OpenAI</div></div></div>
+        <div class="mcard"><div class="sw" style="background:#E8A090"></div><div class="in"><div class="nm">gpt-5.6-luna-pro</div><div class="pv"><img class="logo" src="logos/gpt.png" alt="OpenAI">OpenAI</div></div></div>
+      </div>
+    </div>
+    <div class="mgroup reveal">
+      <div class="gl">وزن‌باز و قابل ریزتنظیم</div>
+      <div class="mcards">
+        <div class="mcard"><div class="sw" style="background:#B9B5AC"></div><div class="in"><div class="nm">Qwen2.5-7B-Instruct</div><div class="pv"><img class="logo" src="logos/qwen.png" alt="Qwen">Alibaba</div><span class="ft">قابل ریزتنظیم</span></div></div>
+        <div class="mcard"><div class="sw" style="background:#8FCBA8"></div><div class="in"><div class="nm">gemma-3-12b-it</div><div class="pv"><img class="logo" src="logos/gemma.jpg" alt="Gemma">Google</div><span class="ft">قابل ریزتنظیم</span></div></div>
+        <div class="mcard"><div class="sw" style="background:#2E7D5B"></div><div class="in"><div class="nm">gemma-3-27b-it</div><div class="pv"><img class="logo" src="logos/gemma.jpg" alt="Gemma">Google</div><span class="ft">قابل ریزتنظیم</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 17 · THREE LEARNING STRATEGIES
+     input = blue · model = grey · output = green
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۷">
+  <header class="hd reveal"><h2>سه راهبرد یادگیری برای مدل‌های زبانی بزرگ</h2></header>
+  <div class="body">
+    <div class="s17">
+      <div class="panel reveal">
+        <div class="ph"><span class="lt">A</span><h3>پرامپت‌نویسی <bdi>k</bdi>-نمونه‌ای</h3></div>
+        <p class="cap">مدل با دستورالعمل و ۰ تا ۸ نمونه‌ی حل‌شده هدایت می‌شود و وزن‌هایش تغییر نمی‌کند.</p>
+        <div class="pipe">
+          <div class="stack">
+            <div class="bx in">پرامپت سیستمی <bdi>MIPVU</bdi></div>
+            <div class="bx in"><bdi>k</bdi> نمونه‌ی برچسب‌خورده، <span class="en" dir="ltr">k ∈ {0, 4, 8}</span>، با یا بدون <bdi>CoT</bdi></div>
+            <div class="bx in">جمله از <bdi>val/test</bdi></div>
+          </div>
+          <div class="dn"></div>
+          <div class="bx mdl"><svg class="ic"><use href="#i-lock"/></svg>مدل زبانی بزرگ<svg class="ic"><use href="#i-snow"/></svg></div>
+          <div class="dn"></div>
+          <div class="bx out">خروجی</div>
+        </div>
+      </div>
+      <div class="panel reveal">
+        <div class="ph"><span class="lt">B</span><h3>تولید افزوده با بازیابی (<bdi>RAG</bdi>)</h3></div>
+        <p class="cap">مدل به یک منبع دانش بیرونی، یعنی کتابچه‌ی راهنمای برچسب‌گذاری، متصل است.</p>
+        <div class="pipe">
+          <div class="kb"><div class="t">پایگاه دانش</div><div class="ics">
+            <span><svg class="ic"><use href="#i-doc"/></svg>دستورالعمل</span>
+            <span><svg class="ic"><use href="#i-book"/></svg>فرهنگ لغت</span>
+            <span><svg class="ic"><use href="#i-list"/></svg>مثال‌ها</span>
+            <span><svg class="ic"><use href="#i-rules"/></svg>قواعد</span>
+          </div></div>
+          <div class="dn"></div>
+          <div class="bx mdl" style="min-height:40px;font-size:17px"><svg class="ic"><use href="#i-search"/></svg>بازیاب</div>
+          <div class="dn"></div>
+          <div class="row3">
+            <div class="bx in">بافت بازیابی‌شده</div>
+            <div class="bx in">پرامپت سیستمی</div>
+            <div class="bx in">جمله‌ی <bdi>val/test</bdi></div>
+          </div>
+          <div class="dn"></div>
+          <div class="bx mdl"><svg class="ic"><use href="#i-lock"/></svg>مدل زبانی بزرگ<svg class="ic"><use href="#i-snow"/></svg></div>
+          <div class="dn"></div>
+          <div class="bx out">خروجی</div>
+        </div>
+      </div>
+      <div class="panel reveal">
+        <div class="ph"><span class="lt">C</span><h3>ریزتنظیم</h3></div>
+        <p class="cap">وزن‌های مدل با داده‌ی برچسب‌خورده دوباره تنظیم می‌شوند.</p>
+        <div class="pipe">
+          <div class="bx in">داده‌ی <bdi>train</bdi></div>
+          <div class="dn"></div>
+          <div class="lora">
+            <div class="t">مدل زبانی بزرگ</div>
+            <div class="ad"><span>LoRA</span><span>QLoRA</span><em>آداپتورهای قابل آموزش · ↑ گرادیان برگشتی</em></div>
+            <svg class="grad" viewBox="0 0 30 100" preserveAspectRatio="none"><path d="M24 96C2 80 2 20 22 6" fill="none" stroke="#8B2635" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M14 4 24 5 19 14" fill="none" stroke="#8B2635" stroke-width="2.4"/></svg>
+          </div>
+          <div class="dn"></div>
+          <div class="bx mdl" style="min-height:42px">مدل ریزتنظیم‌شده</div>
+          <div class="dn"></div>
+          <div class="bx in"><bdi>val/test</bdi></div>
+          <div class="dn"></div>
+          <div class="bx out">خروجی</div>
+        </div>
+      </div>
+    </div>
+    <pre class="s17-code reveal"><span class="h1"># Metaphor Identification</span>
+<span class="h2">## Role</span>
+You are a linguistic annotator with expertise in cognitive linguistics,
+semantics, and metaphor studies. Apply MIPVU and label each word with
+exactly one of: <span class="b">**indirect**</span>, <span class="b">**direct**</span>, or <span class="b">**mflag**</span>.
+<span class="h2">## Procedure</span>
+<span class="n">1.</span> Read the text to determine its main and local topics.
+<span class="n">2.</span> For each word, apply Steps A, B, C in order; stop at the first label.
+<span class="n">3.</span> If no step applies, the word is non-metaphorical (no tag).
+<span class="n">4.</span> Output the tagged text.</pre>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 18 · K-SHOT PROMPTING (chart rebuilt from data, §3-a)
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۸">
+  <header class="hd reveal"><h2>پرامپت‌نویسی <bdi>k</bdi>-نمونه‌ای</h2></header>
+  <div class="body res s18">
+    <div class="side">
+      <div class="reveal">
+        <div class="lbl" style="margin-bottom:8px">پنج حالت:</div>
+        <div class="chips" style="direction:ltr;justify-content:flex-end"><span class="chip en">0-shot</span><span class="chip en">4-shot</span><span class="chip en">8-shot</span><span class="chip en">4-shot CoT</span><span class="chip en">8-shot CoT</span></div>
+      </div>
+      <div class="best reveal"><div class="k">بهترین پیکربندی</div><div class="v"><bdi>gemini-3.8-flash</bdi>، <bdi>8-shot</bdi></div></div>
+      <div class="mgrid reveal">
+        <div class="metric hot"><div class="k">F1 روی <bdi>val</bdi></div><div class="v">0.627 <small>± 0.012</small></div></div>
+        <div class="metric hot"><div class="k">F1 روی <bdi>test</bdi></div><div class="v">0.597 <small>± 0.006</small></div></div>
+        <div class="metric"><div class="k">MCC روی <bdi>test</bdi></div><div class="v">0.599 <small>± 0.013</small></div></div>
+        <div class="metric"><div class="k">خط مبنای واژگانی</div><div class="v"><small>F1 =</small> 0.167</div></div>
+      </div>
+      <div class="genre reveal">
+        <div class="g"><i style="background:var(--moss)"></i><span>بهترین سیاق دانشگاهی است (<span class="en" dir="ltr">F1 = 0.629</span>)</span></div>
+        <div class="g"><i style="background:var(--fire)"></i><span>و بدترین سیاق داستانی (<span class="en" dir="ltr">F1 = 0.402</span>).</span></div>
+      </div>
+    </div>
+    <div class="chartbox reveal">
+      <div class="ct">نتایج پرامپت‌نویسی <bdi>k</bdi>-نمونه‌ای روی داده‌ی اعتبارسنجی</div>
+      <svg id="kshotChart" aria-label="k-shot box plot"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 19 · RAG (chart rebuilt from data, §3-b) + ablation
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۱۹">
+  <header class="hd reveal"><h2>تولید افزوده با بازیابی (<bdi>RAG</bdi>)</h2></header>
+  <div class="body res s19">
+    <div class="side">
+      <div class="card reveal" style="padding:16px 22px">
+        <div class="lbl" style="margin-bottom:6px">منابع دانش:</div>
+        <div class="src">
+          <div class="it"><svg class="ic"><use href="#i-doc"/></svg><span>نسخه‌ی مفصل پرامپت سیستمی؛</span></div>
+          <div class="it"><svg class="ic"><use href="#i-rules"/></svg><span>قواعد برچسب‌گذاری؛</span></div>
+          <div class="it"><svg class="ic"><use href="#i-list"/></svg><span>مثال‌هایی از داده‌ی تمرین که گام‌های شیوه‌نامه را برای هر واحد واژگانی توضیح می‌دهند؛</span></div>
+          <div class="it"><svg class="ic"><use href="#i-book"/></svg><span>فرهنگ لغت مختصر با ۱۴ مدخل و زیرمدخل (نوع معنا، رابطه با معنای پایه، تمایز، استدلال، مثال، صورت‌های جایگزین).</span></div>
+        </div>
+      </div>
+      <div class="best reveal"><div class="k">بهترین پیکربندی</div><div class="v"><bdi>gpt-6.1-terra_high</bdi></div></div>
+      <div class="mgrid reveal">
+        <div class="metric hot"><div class="k">F1 روی <bdi>val</bdi></div><div class="v">0.643 <small>± 0.001</small></div></div>
+        <div class="metric hot"><div class="k">F1 روی <bdi>test</bdi></div><div class="v">0.678 <small>± 0.002</small></div></div>
+        <div class="metric"><div class="k">MCC روی <bdi>val</bdi></div><div class="v">0.587 <small>± 0.001</small></div></div>
+        <div class="metric"><div class="k">MCC روی <bdi>test</bdi></div><div class="v">0.629 <small>± 0.001</small></div></div>
+      </div>
+      <div class="genre reveal">
+        <div class="g"><i style="background:var(--ink-3)"></i><span>خط مبنای واژگانی: <span class="en" dir="ltr">F1 = 0.465</span></span></div>
+        <div class="g"><i style="background:var(--moss)"></i><span>بهترین سیاق خبری است (<span class="en" dir="ltr">F1 = 0.773</span>)</span></div>
+        <div class="g"><i style="background:var(--fire)"></i><span>و بدترین سیاق داستانی (<span class="en" dir="ltr">F1 = 0.490</span>).</span></div>
+      </div>
+    </div>
+    <div class="s19-charts">
+      <div class="chartbox reveal">
+        <div class="ct">نتایج <bdi>RAG</bdi> روی داده‌ی اعتبارسنجی</div>
+        <svg id="ragChart" aria-label="RAG results"></svg>
+      </div>
+      <div class="chartbox reveal" style="padding:14px 22px 10px">
+        <div class="ct">آزمون کند-و-سوز (<bdi>ablation</bdi>) · <span class="en" dir="ltr" style="font-weight:600">F1 ± sd</span></div>
+        <div class="abl" id="ablation">
+          <div class="r"><span class="n">فقط پرامپت</span><div class="trk"><div class="bar-fill" style="--w:78.57%;--d:.5s"><span class="v" style="left:-10px">0.550 ± 0.012</span></div><span class="err" style="right:calc(78.57% - 1.71%);width:3.43%"></span></div></div>
+          <div class="r"><span class="n">پرامپت + فرهنگ لغت</span><div class="trk"><div class="bar-fill" style="--w:92.43%;--d:.6s"><span class="v" style="left:-10px">0.647 ± 0.007</span></div><span class="err" style="right:calc(92.43% - 1%);width:2%"></span></div></div>
+          <div class="r"><span class="n">پرامپت + فرهنگ لغت + قواعد</span><div class="trk"><div class="bar-fill" style="--w:91.43%;--d:.7s"><span class="v" style="left:-10px">0.640 ± 0.004</span></div><span class="err" style="right:calc(91.43% - .57%);width:1.14%"></span></div></div>
+          <div class="r hot"><span class="n"><bdi>RAG</bdi> کامل</span><div class="trk"><div class="bar-fill" style="--w:96.71%;--d:.8s"><span class="v" style="left:-10px">0.677 ± 0.002</span></div><span class="err" style="right:calc(96.71% - .29%);width:.57%"></span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 20 · FINE-TUNING (+ learning curve rebuilt, §3-c)
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۰">
+  <header class="hd reveal"><h2>ریزتنظیم</h2></header>
+  <div class="body res s20">
+    <div class="s20-top">
+      <div class="best reveal" style="display:flex;flex-direction:column;justify-content:center"><div class="k">بهترین مدل</div><div class="v"><bdi>gemma-3-12b-QLoRA</bdi></div></div>
+      <div class="metric hot reveal"><div class="k">F1 روی <bdi>val</bdi> · <bdi>test</bdi></div><div class="v">0.736 <small>·</small> 0.753</div></div>
+      <div class="metric reveal"><div class="k">MCC روی <bdi>val</bdi> · <bdi>test</bdi></div><div class="v">0.700 <small>·</small> 0.721</div></div>
+      <div class="metric reveal"><div class="k">خط مبنای واژگانی</div><div class="v"><small>F1 =</small> 0.628</div></div>
+      <div class="metric hot reveal" style="background:var(--moss);border-color:var(--moss)"><div class="k">روی کل پیکره‌ی پرمت ۱٫۰</div><div class="v"><small>F1 =</small> 0.746</div></div>
+    </div>
+    <div class="s20-mid reveal">
+      <div class="card"><b>مدل‌ها:</b> <bdi>qwen2.5-7b-instruct</bdi>، <bdi>gemma-3-12b-it</bdi>، <bdi>gemma-3-27b-it</bdi>، با روش‌های <bdi>LoRA</bdi> و <bdi>QLoRA</bdi></div>
+      <div class="card" style="flex:.8">بهترین سیاق خبری است (<span class="en" dir="ltr">F1 = 0.759</span>) و بدترین سیاق داستانی (<span class="en" dir="ltr">F1 = 0.609</span>).</div>
+    </div>
+    <div class="s20-bot">
+      <div class="chartbox reveal" style="padding:16px 24px 12px">
+        <div class="ct">مقایسه با مدل‌های رقیب <span class="en" style="font-weight:500;font-size:17px;color:var(--ink-2)">(F1)</span></div>
+        <div class="cmp4" id="cmp4">
+          <div class="r"><span class="n">xlm-roberta-large</span><div class="trk"><div class="bar-fill" style="--w:81.25%;--d:.5s"><span class="v">0.765</span></div></div></div>
+          <div class="r"><span class="n">MelBERT</span><div class="trk"><div class="bar-fill" style="--w:71.25%;--d:.6s"><span class="v">0.757</span></div></div></div>
+          <div class="r ours2"><span class="n">gemma-3-12b-QLoRA +1.00 bias</span><div class="trk"><div class="bar-fill" style="--w:70%;--d:.7s"><span class="v">0.756</span></div></div></div>
+          <div class="r ours"><span class="n">gemma-3-12b-QLoRA</span><div class="trk"><div class="bar-fill" style="--w:45%;--d:.8s"><span class="v">0.736</span></div></div></div>
+          <div class="axis"><span></span><div class="ax"><span style="left:0">0.70</span><span style="left:25%">0.72</span><span style="left:50%">0.74</span><span style="left:75%">0.76</span><span style="left:100%">0.78</span></div></div>
+        </div>
+      </div>
+      <div class="chartbox reveal" style="padding:14px 18px 6px">
+        <div class="ct">منحنی یادگیری در تمرین با کل داده‌ی پیکره</div>
+        <svg id="learnChart" aria-label="learning curve"></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 21 · HUMAN-MODEL DISAGREEMENT
+     Only categories with numbers are drawn quantitatively.
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۱">
+  <header class="hd reveal"><h2>اختلاف نظر میان انسان و مدل</h2></header>
+  <div class="body s21">
+    <div class="s21-top">
+      <article class="card reveal" style="padding:16px 24px">
+        <p>خروجی <bdi>gemma-3-12b-QLoRA</bdi> روی داده‌ی آزمون، واژه‌به‌واژه با برچسب کارشناس مقایسه شد: ۷۲۲ مثبت درست (<bdi>TP</bdi>)، ۲۳۶ مثبت کاذب (<bdi>FP</bdi>)، ۲۸۴ منفی کاذب (<bdi>FN</bdi>)، یعنی <b class="hl-fire">۵۲۰ اختلاف</b>.</p>
+        <p style="margin-top:6px;font-weight:700">هر اختلاف از دو جهت دسته‌بندی شد:</p>
+        <div class="ax2">
+          <b>عمق:</b><span>خطای آشکار مدل، اختلاف قابل دفاع، یا خطای انسان</span>
+          <b>گام میپفو:</b><span>[در استعاره‌ی غیرمستقیم] مرز واحد واژگانی، معنای بافتی، معنای پایه‌ای، تمایز، نگاشت؛ [در استعاره‌ی مستقیم]، نگاشت، و حوزه‌ی مبدأ.</span>
+        </div>
+      </article>
+      <div class="mat reveal">
+        <span></span><div class="hh">مدل: استعاره</div><div class="hh">مدل: غیراستعاره</div>
+        <div class="hh vv">کارشناس: استعاره</div>
+        <div class="cell tp"><b>۷۲۲</b><span>TP</span></div>
+        <div class="cell fn"><b>۲۸۴</b><span>FN</span></div>
+        <div class="hh vv">کارشناس: غیر</div>
+        <div class="cell fp"><b>۲۳۶</b><span>FP</span></div>
+        <div class="cell tn"><b>—</b></div>
+      </div>
+      <div class="card d520 reveal">
+        <div class="tot"><b>۵۲۰</b> اختلاف</div>
+        <div class="trk"><div class="bar-fill" style="--w:38.3%;--d:.6s">۱۹۹</div></div>
+        <div class="cap"><b>واژه‌های نقشی:</b> ۱۹۹ مورد، حدود ۳۸ درصد اختلاف‌ها</div>
+      </div>
+    </div>
+    <div class="s21-cats">
+      <article class="card hot reveal"><h3>واژه‌های نقشی</h3><p>۱۹۹ مورد، حدود ۳۸ درصد اختلاف‌ها. بیشتر ناشی از ناهمسانی برچسب انسانی و ساختار خود میپفوست. مثلاً «از» در «از ذوق سفر» استعاری برچسب خورده، اما در «از خوشحالی … مونده بودم» نه.</p></article>
+      <article class="card reveal"><h3>معنای پایه‌ای در واژه‌های انتزاعی و اصطلاحات فنی</h3><p>مثل «منابع»، «سطح»، «سیستم» و «قدرت». بیشترین منفی کاذب در سیاق دانشگاهی است: ۸۲ مورد که ۶۴ تای آن‌ها واژه‌ی محتوایی‌اند، مثل «بار معلق» و «توان الکتریکی».</p></article>
+      <article class="card reveal"><h3>کاستی برچسب‌گذار انسانی</h3><p>برچسب‌گذار انسان به احتمال زیاد این موارد را از قلم انداخته است: مثل «زمان <b>بخرد</b>» یا «امپراطوری‌ها <b>سقوط می‌کنند</b>». در این موارد دقت واقعی مدل بیشتر از دقت گزارش‌شده است.</p></article>
+      <article class="card reveal"><h3>مرز واحد واژگانی در فعل مرکب</h3><p>گاهی مدل جزئی غیر از جزء اول را برچسب زده است.</p></article>
+      <article class="card reveal"><h3>استعاره‌ی مستقیم</h3><p>۱۷ مورد درست، ۲۲ مثبت کاذب، ۲۳ منفی کاذب، و ۹ مورد که نوع آن متفاوت از انسان تعیین شده است.</p>
+        <div class="vbars">
+          <div class="vb"><div class="vbar-fill" style="--h:73.9%;--d:.6s;background:var(--moss)"><b>۱۷</b></div></div>
+          <div class="vb"><div class="vbar-fill" style="--h:95.7%;--d:.7s;background:var(--pink)"><b>۲۲</b></div></div>
+          <div class="vb"><div class="vbar-fill" style="--h:100%;--d:.8s;background:var(--fire)"><b>۲۳</b></div></div>
+          <div class="vb"><div class="vbar-fill" style="--h:39.1%;--d:.9s;background:var(--ink-3)"><b>۹</b></div></div>
+        </div>
+        <div class="vlabels"><span>درست</span><span>مثبت کاذب</span><span>منفی کاذب</span><span>نوع متفاوت</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 22 · ANSWERS TO THE RESEARCH QUESTIONS
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۲">
+  <header class="hd reveal"><h2>پاسخ به پرسش‌ها</h2></header>
+  <div class="body s22">
+    <article class="card reveal">
+      <div class="qh"><span class="qn">پ۱</span><h3>چالش‌های ساخت پیکره</h3></div>
+      <ul>
+        <li><b>جمع‌آوری داده:</b> محدودیت در داده‌ی داستانی و گفتاری</li>
+        <li><b>بومی‌سازی شیوه‌نامه:</b> نیاز به تدبیر برای ویژگی‌های فارسی</li>
+        <li><b>تعیین معنا:</b> فرهنگ‌ها معنای بافتی را ثبت نکرده‌اند یا معانی را، به‌ویژه برای حروف اضافه، مبهم و درآمیخته توصیف کرده‌اند.</li>
+      </ul>
+    </article>
+    <article class="card p2 reveal">
+      <div class="qh"><span class="qn">پ۲</span><h3>دقت</h3></div>
+      <div class="nums">
+        <span><bdi>k-shot</bdi>: <span class="en" dir="ltr">F1 = 0.597</span>، <span class="en" dir="ltr">κ = 0.573</span></span>
+        <span><bdi>RAG</bdi>: <span class="en" dir="ltr">F1 = 0.678</span>، <span class="en" dir="ltr">κ = 0.624</span></span>
+        <span>ریزتنظیم: <span class="en" dir="ltr">F1 = 0.746</span>، <span class="en" dir="ltr">κ = 0.711</span></span>
+      </div>
+      <div class="alg">
+        <span><i style="background:#14243B"></i><bdi>F1</bdi></span>
+        <span><i style="background:#8B2635"></i><bdi>κ</bdi></span>
+        <span><i class="dash" style="border-color:#3E6E73"></i><span class="en" dir="ltr">κ = 0.594</span> (برچسب‌گذاران تازه‌آموزش‌دیده)</span>
+        <span><i class="dash" style="border-color:#14243B"></i><span class="en" dir="ltr">κ = 0.952</span> (کارشناسان پس از بحث گروهی)</span>
+      </div>
+      <svg id="answerChart" aria-label="F1 and kappa per strategy"></svg>
+      <ul>
+        <li>توافق مدل از برچسب‌گذاران تازه‌کار بیشتر و از کارشناسان خبره کمتر است.</li>
+        <li>بیشتر اختلاف‌ها نظام‌مندند و همان جاهایی‌اند که انسان‌ها هم سرشان اختلاف داشتند: واژه‌های نقشی، معانی انتزاعی متعارف‌شده، اصطلاحات تخصصی، تقطیع فعل مرکب.</li>
+        <li>خطای قطعی مدل: استعاره‌ی مستقیم، استعاره‌های اصطلاحی در سیاق‌های غیررسمی، و برخی صورت‌های گفتاری.</li>
+      </ul>
+    </article>
+    <article class="card reveal">
+      <div class="qh"><span class="qn">پ۳</span><h3>چالش‌های فارسی</h3></div>
+      <ul>
+        <li><b>انتظارهای پیشینه تأیید شد.</b></li>
+        <li>خطای تقطیع</li>
+        <li>معنای پایه‌ای حروف اضافه، تخصیصگرها، واژه‌های انتزاعی، و اصطلاحات فنی</li>
+        <li>وابستگی استعاره به واژه‌های نقشی پربسامد</li>
+        <li>صورت‌های گفتاری، اصطلاحات محاوره‌ای، و متن‌های کوتاه شبکه‌های اجتماعی</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 23 · CONTRIBUTIONS AND FINAL POINT
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۳">
+  <header class="hd reveal"><h2>دستاوردها و نکته‌ی نهایی</h2></header>
+  <div class="body s23">
+    <div class="s23-cards">
+      <article class="card reveal"><span class="num-badge">۱</span><p><b>پیکره‌ی پرمت ۱٫۰:</b> نخستین پیکره‌ی بزرگ و متنوع استعاره در فارسی، حدود چهار برابر تنها پیکره‌ی موجود</p></article>
+      <article class="card reveal"><span class="num-badge">۲</span><p><b>شواهد</b> برای این‌که چارچوب‌های زبان‌شناسی شناختی در هدایت مدل‌های زبانی بزرگ سودمندند</p></article>
+      <article class="card reveal"><span class="num-badge">۳</span><p><b>مدلی با دقت نسبتاً بالا:</b> کمتر از امتیاز <bdi>F1</bdi> حدود ۰٫۸۰ در برخی پژوهش‌ها، اما برآوردی واقع‌بینانه، چون داده‌ی ارزیابی توزیع طبیعی دارد و دستچین نشده است</p></article>
+      <article class="card reveal"><span class="num-badge">۴</span><p><b>معرفی چارچوبی برای تحلیل کیفی اختلاف مدل و انسان</b></p></article>
+    </div>
+    <div class="s23-sub reveal">
+      <span class="lbl">دستاوردهای فرعی:</span>
+      <span class="chip">بومی‌سازی و مستندسازی میپفو برای فارسی</span>
+      <span class="chip">زنجیره‌ی آماده‌سازی داده که بازتولید و همتاسازی را ممکن می‌کند</span>
+      <span class="chip">پایگاه دانش <bdi>RAG</bdi></span>
+    </div>
+    <div class="s23-note reveal"><strong>نکته‌ی نهایی:</strong> <bdi>PerMet-LLM</bdi> جای تحلیلگر انسانی را نمی‌گیرد، بلکه همیار اوست. مدل برچسب‌گذاری اولیه را در مقیاس بزرگ و ارزان انجام می‌دهد و موارد محتمل را پیشنهاد می‌کند. داوری نهایی، به‌ویژه در موارد مرزی، با پژوهشگر می‌ماند.</div>
+    <div class="loop reveal">
+      <div class="nd m">مدل<small>کار پرحجم و تکراری</small></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="nd s">پیشنهادها</div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="nd r">پژوهشگر<small>داوری نهایی</small></div>
+      <svg class="arw" viewBox="0 0 56 24"><path d="M54 12H4M12 4 4 12l8 8"/></svg>
+      <div class="nd c">پیکره‌ی بهتر</div>
+      <svg class="back" viewBox="0 0 1728 44" preserveAspectRatio="none">
+        <defs><marker id="ahb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#3E6E73"/></marker></defs>
+        <path d="M168 2V30H1509V6" fill="none" stroke="#3E6E73" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#ahb)" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 24 · CONSIDERATIONS + FUTURE RESEARCH
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۴">
+  <header class="hd reveal"><h2>ملاحظات و پژوهش‌های آتی</h2></header>
+  <div class="body s24">
+    <div class="s24-cards">
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-coin"/></svg></span><h3>مالی</h3></div><p>مصرف موردواژه بالاست و متن فارسی موردواژه‌ی بیشتری از متن انگلیسیِ هم‌اندازه می‌گیرد. ارزیابی همه‌ی مدل‌های پرچمدار بدون تأمین مالی ممکن نیست.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-leaf"/></svg></span><h3>زیست‌محیطی</h3></div><p>اجرای مکرر مدل‌های بزرگ انرژی و منابع زیادی مصرف می‌کند.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-lock"/></svg></span><h3>امنیت و حریم خصوصی</h3></div><p>داده‌ها به سرورهای خارجی فرستاده می‌شوند. زیرساخت پژوهش به تصمیم‌های تجاری دیگران وابسته می‌شود و این خطر برای زبان‌های کم‌منبع بیشتر است.</p></article>
+      <article class="card reveal"><div class="top"><span class="ic-badge"><svg class="ic"><use href="#i-hourglass"/></svg></span><h3>پایداری علمی</h3></div><p>مدل‌های وزن‌بسته ممکن است بی‌خبر تغییر کنند یا از دسترس خارج شوند، پس نتایج بازتولیدپذیر نیستند.</p></article>
+    </div>
+    <div class="road reveal">
+      <h3><svg class="ic"><use href="#i-route"/></svg>پژوهش‌های آتی</h3>
+      <div class="stops">
+        <svg viewBox="0 0 56 600" preserveAspectRatio="none"><path d="M42 40C10 140 54 220 22 300S50 460 42 560" fill="none" stroke="rgba(246,245,241,.45)" stroke-width="3" stroke-dasharray="8 8" vector-effect="non-scaling-stroke"/></svg>
+        <div class="stop"><span class="n">۱</span>معماری‌های چندعاملی</div>
+        <div class="stop"><span class="n">۲</span>مخزن واژگانی ویژه‌ی شناسایی استعاره در فارسی</div>
+        <div class="stop"><span class="n">۳</span>به‌کارگیری <bdi>PerMet-LLM</bdi> در معناشناسی و تحلیل گفتمان</div>
+        <div class="stop"><span class="n">۴</span>رفع اشکالات پیکره در نسخه‌های بعدی</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 25 · CLOSING
+     ========================================================= -->
+<section class="slide" aria-label="اسلاید ۲۵">
+  <div class="s25">
+    <div class="art reveal"><img src="painting_bg.png" alt="نقاشی برف روی آتش زیر شکوفه‌های گیلاس"></div>
+    <p class="line reveal">«امیدوارم غم‌هات <span class="acc mrw" data-tag="MRW direct">مثل برف روی آتیش زود آب بشن و برن</span>💟🌻»</p>
+    <p class="src reveal">برگرفته از داده‌های پیکره‌ی پرمت ۱٫۰</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- Deck chrome (outside the stage) -->
+<div class="progress" id="progress"></div>
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle" title="ویرایش (E)" aria-label="Edit mode">✎</button>
+
+<script>
+/* ===========================================
+   CHART DATA (copied verbatim from the brief, §3)
+   =========================================== */
+const kshot = {
+  conditions: ["0-shot","4-shot","8-shot","4-shot CoT","8-shot CoT"],
+  models: {
+    "qwen2.5-7b-instruct":  [[.032,.034,.035,.036,.038],[.020,.041,.064,.085,.106],[.017,.030,.045,.059,.073], null, null],
+    "gemma-3-27b-it":       [[.221,.222,.223,.224,.225],[.174,.175,.176,.177,.178],[.218,.225,.232,.239,.247],[.162,.163,.164,.165,.166],[.113,.115,.117,.119,.120]],
+    "gemma-3-12b-it":       [[.078,.085,.094,.102,.109],[.257,.268,.281,.294,.306],[.335,.337,.339,.341,.343],[.230,.242,.256,.270,.282],[.221,.234,.251,.267,.282]],
+    "gemini-3.5-flash-lite":[[.234,.237,.240,.244,.247],[.373,.383,.395,.407,.418],[.312,.332,.352,.373,.393],[.344,.347,.352,.357,.361],[.391,.399,.409,.417,.426]],
+    "gpt-5.6-luna-pro":     [[.459,.465,.471,.478,.484],[.497,.498,.499,.501,.502],[.473,.480,.489,.498,.507],[.508,.512,.517,.522,.526],[.516,.518,.523,.528,.532]],
+    "gpt-6.1-terra":        [[.521,.529,.538,.547,.554],[.548,.550,.551,.553,.554],[.582,.583,.585,.586,.587],[.575,.577,.581,.585,.588],[.543,.551,.559,.566,.574]],
+    "gemini-3.8-flash":     [[.541,.542,.542,.543,.543],[.593,.594,.596,.597,.599],[.619,.623,.627,.632,.637],[.577,.582,.587,.592,.598],[.603,.604,.605,.606,.607]]
+  }
+};
+const rag = {
+  "no setting (Run1 only)": { "gemma-3-12b": .339, "gemma-3-27b": .434 },
+  "medium thinking": { "gemini-3.5-flash-lite":[.560,.561,.562], "gpt-5.6-luna-pro":[.580,.584,.588],
+                       "gemini-3.8-flash":[.630,.631,.632], "gpt-6.1-terra":[.640,.641,.642] },
+  "high thinking":   { "gemini-3.5-flash-lite":[.558,.559,.560], "gpt-5.6-luna-pro":[.597,.601,.606],
+                       "gemini-3.8-flash":[.625,.629,.634], "gpt-6.1-terra":[.642,.643,.644] }
+};
+const learning = {
+  x: [1281, 2562, 5124],
+  left: {
+    model_val:  { y:[.633,.705,.725], lo:[.593,.671,.691], hi:[.670,.735,.756] },
+    model_test: { x:5124, y:.735, lo:.703, hi:.764 },
+    lexical_val:  [.565,.589,.602],
+    lexical_test: { x:5124, y:.598 }
+  },
+  right: {
+    indirect: [.644,.721,.741],
+    direct:   [.361,.375,.474],
+    mflag:    [.728,.600,.715]
+  }
+};
+
+/* Fixed model palette (identical in every chart and card) */
+const PALETTE = {
+  "qwen2.5-7b-instruct":  "#B9B5AC",
+  "gemma-3-27b-it":       "#2E7D5B",
+  "gemma-3-12b-it":       "#8FCBA8",
+  "gemini-3.5-flash-lite":"#8CB8E3",
+  "gpt-5.6-luna-pro":     "#E8A090",
+  "gpt-6.1-terra":        "#A3333A",
+  "gemini-3.8-flash":     "#1F5C99"
+};
+const RAG_COLORS = {
+  "gemma-3-12b": PALETTE["gemma-3-12b-it"],
+  "gemma-3-27b": PALETTE["gemma-3-27b-it"],
+  "gemini-3.5-flash-lite": PALETTE["gemini-3.5-flash-lite"],
+  "gemini-3.8-flash": PALETTE["gemini-3.8-flash"],
+  "gpt-5.6-luna-pro": PALETTE["gpt-5.6-luna-pro"],
+  "gpt-6.1-terra": PALETTE["gpt-6.1-terra"]
+};
+
+/* ===========================================
+   SVG HELPERS
+   =========================================== */
+const NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function darken(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * f), g = Math.round(((n >> 8) & 255) * f), b = Math.round((n & 255) * f);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+const INK = '#2B2B2B';
+const FONT = 'Inter, sans-serif';
+
+/* box with whiskers, caps and run points at min / max */
+function drawBox(g, cx, bw, five, col, y) {
+  const [mn, q1, md, q3, mx] = five;
+  const cap = bw * 0.5;
+  S('line', { x1: cx, x2: cx, y1: y(mn), y2: y(q1), stroke: INK, 'stroke-width': 1.2 }, g);
+  S('line', { x1: cx, x2: cx, y1: y(q3), y2: y(mx), stroke: INK, 'stroke-width': 1.2 }, g);
+  S('line', { x1: cx - cap / 2, x2: cx + cap / 2, y1: y(mn), y2: y(mn), stroke: INK, 'stroke-width': 1.2 }, g);
+  S('line', { x1: cx - cap / 2, x2: cx + cap / 2, y1: y(mx), y2: y(mx), stroke: INK, 'stroke-width': 1.2 }, g);
+  const top = y(q3), h = Math.max(y(q1) - y(q3), 2);
+  S('rect', { x: cx - bw / 2, y: top - (h === 2 ? 1 : 0), width: bw, height: h, fill: col, stroke: darken(col, .82), 'stroke-width': 1 }, g);
+  S('line', { x1: cx - bw / 2, x2: cx + bw / 2, y1: y(md), y2: y(md), stroke: INK, 'stroke-width': 2.2 }, g);
+  S('circle', { cx, cy: y(mn), r: 4.6, fill: col, stroke: INK, 'stroke-width': 1 }, g);
+  S('circle', { cx, cy: y(mx), r: 4.6, fill: col, stroke: INK, 'stroke-width': 1 }, g);
+}
+
+function legend(svg, x, yCenter, title, entries, rowH) {
+  const total = 34 + entries.length * rowH;
+  let yy = yCenter - total / 2;
+  const g = S('g', { 'font-family': FONT }, svg);
+  S('text', { x, y: yy + 18, 'font-size': 22, fill: '#111' }, g, title);
+  entries.forEach(([name, col], k) => {
+    const ry = yy + 34 + k * rowH + rowH / 2;
+    S('rect', { x, y: ry - 11, width: 22, height: 22, fill: col }, g);
+    S('text', { x: x + 34, y: ry + 7, 'font-size': 19, fill: '#111' }, g, name);
+  });
+}
+
+/* ===========================================
+   CHART 1 · k-shot grouped box plot (§3-a)
+   =========================================== */
+function drawKshot(svg) {
+  svg.innerHTML = '';
+  const W = 1300, H = 720;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const P = { l: 76, r: W - 262, t: 12, b: H - 84 };
+  const y = v => P.b - (v / 0.7) * (P.b - P.t);
+  const conds = kshot.conditions, names = Object.keys(kshot.models), n = names.length;
+  const G = (P.r - P.l) / conds.length, slot = G * 0.8 / n, bw = slot * 0.82;
+  const root = S('g', { 'font-family': FONT }, svg);
+
+  conds.forEach((c, i) => S('rect', { x: P.l + i * G, y: P.t, width: G, height: P.b - P.t, fill: i % 2 === 0 ? '#F3F3F1' : '#FFFFFF' }, root));
+  for (let k = 0; k <= 7; k++) {
+    const v = k / 10, yy = y(v);
+    if (k > 0 && k < 7) S('line', { x1: P.l, x2: P.r, y1: yy, y2: yy, stroke: '#E1E1DF', 'stroke-width': 1.2 }, root);
+    S('text', { x: P.l - 12, y: yy + 7, 'text-anchor': 'end', 'font-size': 20, fill: '#111' }, root, v.toFixed(1));
+  }
+  conds.forEach((c, i) => {
+    names.forEach((m, j) => {
+      const cx = P.l + i * G + G / 2 + (j - (n - 1) / 2) * slot;
+      const g = S('g', { class: 'ani', style: `animation-delay:${200 + (i * n + j) * 30}ms` }, root);
+      const d = kshot.models[m][i];
+      if (!d) {
+        const tx = cx + 5, ty = P.b - 14;
+        S('text', { x: tx, y: ty, transform: `rotate(-90 ${tx} ${ty})`, 'font-size': 15, fill: '#9A9A9A' }, g, 'n/a');
+        return;
+      }
+      drawBox(g, cx, bw, d, PALETTE[m], y);
+    });
+  });
+  S('rect', { x: P.l, y: P.t, width: P.r - P.l, height: P.b - P.t, fill: 'none', stroke: '#9C9C9C', 'stroke-width': 1.4 }, root);
+  conds.forEach((c, i) => S('text', { x: P.l + i * G + G / 2, y: P.b + 34, 'text-anchor': 'middle', 'font-size': 21, fill: '#111' }, root, c));
+  S('text', { x: (P.l + P.r) / 2, y: P.b + 74, 'text-anchor': 'middle', 'font-size': 21, fill: '#111' }, root, 'k-shots');
+  S('text', { x: 20, y: (P.t + P.b) / 2, transform: `rotate(-90 20 ${(P.t + P.b) / 2})`, 'text-anchor': 'middle', 'font-size': 21, fill: '#111' }, root, 'F1-score');
+  legend(svg, P.r + 34, (P.t + P.b) / 2, 'Models', names.map(m => [m, PALETTE[m]]), 44);
+}
+
+/* ===========================================
+   CHART 2 · RAG thinking-effort plot (§3-b)
+   Group widths follow the original (2 / 4 / 4 markers).
+   =========================================== */
+function drawRag(svg) {
+  svg.innerHTML = '';
+  const W = 1120, H = 500;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const P = { l: 74, r: W - 254, t: 10, b: H - 46 };
+  const y0 = .30, y1 = .68;
+  const y = v => P.b - ((v - y0) / (y1 - y0)) * (P.b - P.t);
+  const U = (P.r - P.l) / 12.45;
+  const groups = [
+    { name: 'no setting (Run1 only)', start: 0, width: 2.67, first: 0.83 },
+    { name: 'medium thinking', start: 2.67, width: 4.89, first: 0.94 },
+    { name: 'high thinking', start: 7.56, width: 4.89, first: 0.94 }
+  ];
+  const root = S('g', { 'font-family': FONT }, svg);
+  groups.forEach((g, i) => S('rect', { x: P.l + g.start * U, y: P.t, width: g.width * U, height: P.b - P.t, fill: i === 1 ? '#FFFFFF' : '#F3F3F1' }, root));
+  for (let k = 0; k <= 7; k++) {
+    const v = .30 + k * .05, yy = y(v);
+    if (k > 0) S('line', { x1: P.l, x2: P.r, y1: yy, y2: yy, stroke: '#E1E1DF', 'stroke-width': 1.2 }, root);
+    S('text', { x: P.l - 10, y: yy + 6, 'text-anchor': 'end', 'font-size': 17, fill: '#111' }, root, v.toFixed(2));
+  }
+  let idx = 0;
+  groups.forEach((gr, gi) => {
+    const data = rag[gr.name];
+    Object.keys(data).forEach((m, j) => {
+      const cx = P.l + (gr.start + gr.first + j) * U;
+      const col = RAG_COLORS[m];
+      const g = S('g', { class: 'ani', style: `animation-delay:${250 + idx++ * 70}ms` }, root);
+      const d = data[m];
+      let topY, med;
+      if (typeof d === 'number') {
+        const yy = y(d), s = 9;
+        S('path', { d: `M${cx} ${yy - s}L${cx + s} ${yy}L${cx} ${yy + s}L${cx - s} ${yy}Z`, fill: col, stroke: INK, 'stroke-width': 1 }, g);
+        topY = yy - s; med = d;
+      } else {
+        const [mn, md, mx] = d;
+        drawBox(g, cx, U * 0.64, [mn, (mn + md) / 2, md, (md + mx) / 2, mx], col, y);
+        topY = y(mx) - 4.6; med = md;
+      }
+      S('text', { x: cx, y: topY - 10, 'text-anchor': 'middle', 'font-size': 16, fill: '#444' }, g, med.toFixed(3));
+    });
+    S('text', { x: P.l + (gr.start + gr.width / 2) * U, y: P.b + 30, 'text-anchor': 'middle', 'font-size': 18, fill: '#111' }, root, gr.name);
+  });
+  S('rect', { x: P.l, y: P.t, width: P.r - P.l, height: P.b - P.t, fill: 'none', stroke: '#9C9C9C', 'stroke-width': 1.4 }, root);
+  S('text', { x: 18, y: (P.t + P.b) / 2, transform: `rotate(-90 18 ${(P.t + P.b) / 2})`, 'text-anchor': 'middle', 'font-size': 18, fill: '#111' }, root, 'F1-score');
+  const order = ['gemma-3-12b', 'gemma-3-27b', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gpt-5.6-luna-pro', 'gpt-6.1-terra'];
+  legend(svg, P.r + 30, (P.t + P.b) / 2, 'Models', order.map(m => [m, RAG_COLORS[m]]), 40);
+}
+
+/* ===========================================
+   CHART 3 · two-panel learning curve (§3-c), matplotlib tab10 colours
+   =========================================== */
+function drawLearning(svg) {
+  svg.innerHTML = '';
+  const W = 1120, H = 470;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const C = { blue: '#1f77b4', orange: '#ff7f0e', green: '#2ca02c', gray: '#7f7f7f' };
+  const lx0 = Math.log2(1281), lx1 = Math.log2(5124), pad = (lx1 - lx0) * 0.05;
+  const root = S('g', { 'font-family': FONT }, svg);
+
+  function panel(P, yr, ticks, dec, title) {
+    const x = v => P.l + ((Math.log2(v) - (lx0 - pad)) / ((lx1 + pad) - (lx0 - pad))) * (P.r - P.l);
+    const y = v => P.b - ((v - yr[0]) / (yr[1] - yr[0])) * (P.b - P.t);
+    S('rect', { x: P.l, y: P.t, width: P.r - P.l, height: P.b - P.t, fill: '#fff', stroke: '#222', 'stroke-width': 1.1 }, root);
+    ticks.forEach(v => {
+      S('line', { x1: P.l - 5, x2: P.l, y1: y(v), y2: y(v), stroke: '#222' }, root);
+      S('text', { x: P.l - 9, y: y(v) + 5, 'text-anchor': 'end', 'font-size': 14, fill: '#222' }, root, v.toFixed(dec));
+    });
+    [11, 12].forEach(p => {
+      const xx = x(2 ** p);
+      S('line', { x1: xx, x2: xx, y1: P.b, y2: P.b + 5, stroke: '#222' }, root);
+      const t = S('text', { x: xx, y: P.b + 23, 'text-anchor': 'middle', 'font-size': 15, fill: '#222' }, root, '2');
+      S('tspan', { dy: -7, 'font-size': 11 }, t, String(p));
+    });
+    S('text', { x: (P.l + P.r) / 2, y: P.b + 50, 'text-anchor': 'middle', 'font-size': 15, fill: '#222' }, root, 'training sentences (log scale)');
+    S('text', { x: (P.l + P.r) / 2, y: P.t - 10, 'text-anchor': 'middle', 'font-size': 15, fill: '#222' }, root, title);
+    return { x, y };
+  }
+  const poly = (g, pts, col, dash) => S('polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-dasharray': dash || 'none' }, g);
+  const dot = (g, cx, cy, col) => S('circle', { cx, cy, r: 5, fill: col }, g);
+  const sq = (g, cx, cy, col) => S('rect', { x: cx - 5, y: cy - 5, width: 10, height: 10, fill: col }, g);
+  const cross = (g, cx, cy, col) => S('path', { d: `M${cx - 5} ${cy - 5}L${cx + 5} ${cy + 5}M${cx - 5} ${cy + 5}L${cx + 5} ${cy - 5}`, stroke: col, 'stroke-width': 2 }, g);
+  const triU = (g, cx, cy, col) => S('path', { d: `M${cx} ${cy - 6.5}L${cx + 6} ${cy + 4.5}L${cx - 6} ${cy + 4.5}Z`, fill: col }, g);
+  const triD = (g, cx, cy, col) => S('path', { d: `M${cx} ${cy + 6.5}L${cx + 6} ${cy - 4.5}L${cx - 6} ${cy - 4.5}Z`, fill: col }, g);
+  const err = (g, cx, lo, hi, col) => {
+    S('line', { x1: cx, x2: cx, y1: lo, y2: hi, stroke: col, 'stroke-width': 1.6 }, g);
+    S('line', { x1: cx - 4, x2: cx + 4, y1: lo, y2: lo, stroke: col, 'stroke-width': 1.6 }, g);
+    S('line', { x1: cx - 4, x2: cx + 4, y1: hi, y2: hi, stroke: col, 'stroke-width': 1.6 }, g);
+  };
+  function legendBox(g, x0, y0, rows) {
+    const w = 210, h = rows.length * 22 + 12;
+    S('rect', { x: x0, y: y0, width: w, height: h, rx: 4, fill: 'rgba(255,255,255,.85)', stroke: '#CCCCCC' }, g);
+    rows.forEach(([label, draw], k) => {
+      const ry = y0 + 17 + k * 22;
+      draw(x0 + 10, x0 + 38, ry);
+      S('text', { x: x0 + 46, y: ry + 5, 'font-size': 13, fill: '#222' }, g, label);
+    });
+  }
+
+  /* ---- left panel ---- */
+  const L = { l: 62, r: 524, t: 32, b: H - 62 };
+  const lt = [];
+  for (let v = .575; v <= .7501; v += .025) lt.push(+v.toFixed(3));
+  const a = panel(L, [.555, .770], lt, 3, 'micro F1 (exact span); bars = 95% bootstrap');
+  const gl = S('g', { class: 'ani', style: 'animation-delay:300ms' }, root);
+  const X = learning.x, Ld = learning.left;
+  poly(gl, X.map((v, i) => [a.x(v), a.y(Ld.lexical_val[i])]), C.gray, '8 3 2 3');
+  X.forEach((v, i) => cross(gl, a.x(v), a.y(Ld.lexical_val[i]), C.gray));
+  cross(gl, a.x(Ld.lexical_test.x), a.y(Ld.lexical_test.y), '#4d4d4d');
+  const gm = S('g', { class: 'ani', style: 'animation-delay:600ms' }, root);
+  poly(gm, X.map((v, i) => [a.x(v), a.y(Ld.model_val.y[i])]), C.blue);
+  X.forEach((v, i) => { err(gm, a.x(v), a.y(Ld.model_val.lo[i]), a.y(Ld.model_val.hi[i]), C.blue); dot(gm, a.x(v), a.y(Ld.model_val.y[i]), C.blue); });
+  err(gm, a.x(Ld.model_test.x), a.y(Ld.model_test.lo), a.y(Ld.model_test.hi), C.orange);
+  sq(gm, a.x(Ld.model_test.x), a.y(Ld.model_test.y), C.orange);
+  legendBox(root, L.l + 10, L.t + 10, [
+    ['lexical baseline, val', (x0, x1, yy) => { S('line', { x1: x0, x2: x1, y1: yy, y2: yy, stroke: C.gray, 'stroke-width': 2, 'stroke-dasharray': '8 3 2 3' }, root); cross(root, (x0 + x1) / 2, yy, C.gray); }],
+    ['lexical baseline, test', (x0, x1, yy) => cross(root, (x0 + x1) / 2, yy, '#4d4d4d')],
+    ['model, val', (x0, x1, yy) => { S('line', { x1: x0, x2: x1, y1: yy, y2: yy, stroke: C.blue, 'stroke-width': 2 }, root); dot(root, (x0 + x1) / 2, yy, C.blue); }],
+    ['model, test', (x0, x1, yy) => sq(root, (x0 + x1) / 2, yy, C.orange)]
+  ]);
+
+  /* ---- right panel ---- */
+  const R = { l: 642, r: 1104, t: 32, b: H - 62 };
+  const rtk = [];
+  for (let v = .35; v <= .7501; v += .05) rtk.push(+v.toFixed(2));
+  const b = panel(R, [.34, .76], rtk, 2, 'F1 per type on val (direct and mflag are very noisy)');
+  const R2 = learning.right;
+  [['indirect', C.blue, dot], ['direct', C.orange, triU], ['mflag', C.green, triD]].forEach(([k, col, mk], si) => {
+    const g = S('g', { class: 'ani', style: `animation-delay:${800 + si * 200}ms` }, root);
+    poly(g, X.map((v, i) => [b.x(v), b.y(R2[k][i])]), col);
+    X.forEach((v, i) => mk(g, b.x(v), b.y(R2[k][i]), col));
+  });
+  const lw = 210, lh = 3 * 22 + 12;
+  const lg = S('g', {}, root);
+  S('rect', { x: R.r - lw - 10 + 100, y: R.b - lh - 10, width: lw - 100, height: lh, rx: 4, fill: 'rgba(255,255,255,.85)', stroke: '#CCCCCC' }, lg);
+  [['indirect', C.blue, dot], ['direct', C.orange, triU], ['mflag', C.green, triD]].forEach(([k, col, mk], i) => {
+    const ry = R.b - lh - 10 + 17 + i * 22, x0 = R.r - lw + 100;
+    S('line', { x1: x0, x2: x0 + 28, y1: ry, y2: ry, stroke: col, 'stroke-width': 2 }, lg);
+    mk(lg, x0 + 14, ry, col);
+    S('text', { x: x0 + 36, y: ry + 5, 'font-size': 13, fill: '#222' }, lg, k);
+  });
+}
+
+/* ===========================================
+   CHART 4 · slide 22 grouped bars (F1 vs κ) with κ reference lines
+   =========================================== */
+function drawAnswers(svg) {
+  svg.innerHTML = '';
+  const W = 680, H = 330;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const P = { l: 44, r: W - 8, t: 14, b: H - 40 };
+  const y = v => P.b - v * (P.b - P.t);
+  const root = S('g', { 'font-family': FONT }, svg);
+  [0, .2, .4, .6, .8, 1].forEach(v => {
+    S('line', { x1: P.l, x2: P.r, y1: y(v), y2: y(v), stroke: v === 0 ? '#7B8796' : '#E4E1D8', 'stroke-width': v === 0 ? 1.5 : 1 }, root);
+    S('text', { x: P.l - 8, y: y(v) + 5, 'text-anchor': 'end', 'font-size': 14, fill: '#3F5068' }, root, v.toFixed(1));
+  });
+  /* RTL: first strategy on the right */
+  const data = [['k-shot', .597, .573], ['RAG', .678, .624], ['ریزتنظیم', .746, .711]];
+  const G = (P.r - P.l) / 3, bw = 58;
+  data.forEach(([name, f1, k], i) => {
+    const cx = P.r - G * (i + .5);
+    const g = S('g', { class: 'ani', style: `animation-delay:${300 + i * 180}ms` }, root);
+    S('rect', { x: cx + 3, y: y(f1), width: bw, height: y(0) - y(f1), fill: '#14243B', rx: 4 }, g);
+    S('rect', { x: cx - bw - 3, y: y(k), width: bw, height: y(0) - y(k), fill: '#8B2635', rx: 4 }, g);
+    S('text', { x: cx + 3 + bw / 2, y: y(f1) - 7, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#14243B' }, g, f1.toFixed(3));
+    S('text', { x: cx - 3 - bw / 2, y: y(k) - 7, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#7A1F2B' }, g, k.toFixed(3));
+    S('text', { x: cx, y: P.b + 24, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#14243B', 'font-family': name === 'ریزتنظیم' ? 'Vazirmatn' : FONT }, root, name);
+  });
+  /* κ reference lines (their labels live in the HTML legend above the chart) */
+  [[.594, '#3E6E73'], [.952, '#14243B']].forEach(([v, col]) => {
+    const g = S('g', { class: 'ani', style: 'animation-delay:1000ms' }, root);
+    S('line', { x1: P.l, x2: P.r, y1: y(v), y2: y(v), stroke: col, 'stroke-width': 2.2, 'stroke-dasharray': '7 5' }, g);
+  });
+}
+
+/* ===========================================
+   SMALL ANIMATIONS
+   =========================================== */
+const toFa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+function faThousands(n) { return toFa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '٬')); }
+function runCounter(el) {
+  const to = +el.dataset.to, t0 = performance.now(), dur = 1800;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = faThousands(to * e);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function setDonut(slide) {
+  const C = 2 * Math.PI * 105;
+  slide.querySelectorAll('.dseg').forEach(c => {
+    const pct = +c.dataset.pct, off = +c.dataset.off;
+    c.style.strokeDasharray = `0 ${C}`;
+    c.style.strokeDashoffset = `${-C * off / 100}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { c.style.strokeDasharray = `${Math.max(C * pct / 100, 1.2)} ${C}`; }));
+  });
+}
+/* curved arrow from «آن‌ها» back to «جهش‌ها» (measured, so it survives text reflow) */
+function drawImplicitArrow(scale) {
+  const wrap = document.getElementById('implWrap'), svg = document.getElementById('implSvg');
+  const a = document.getElementById('implPro').getBoundingClientRect();
+  const b = document.getElementById('implAnte').getBoundingClientRect();
+  const w = wrap.getBoundingClientRect();
+  const sx = v => (v - w.left) / scale, sy = v => (v - w.top) / scale;
+  const x1 = sx(a.left + a.width / 2), y1 = sy(a.top) + 2;
+  const x2 = sx(b.left + b.width / 2), y2 = sy(b.top) + 2;
+  const lift = Math.min(y1, y2) - 34;
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${w.width / scale} ${w.height / scale}`);
+  const d = S('defs', {}, svg);
+  const mk = S('marker', { id: 'ahi', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto' }, d);
+  S('path', { d: 'M0 0 10 5 0 10z', fill: '#3E6E73' }, mk);
+  S('path', { d: `M${x1} ${y1}C${x1} ${lift} ${x2} ${lift} ${x2} ${y2 - 2}`, fill: 'none', stroke: '#3E6E73', 'stroke-width': 2.6, 'marker-end': 'url(#ahi)', class: 'ani', style: 'animation-delay:900ms' }, svg);
+}
+
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   RTL deck: ← / ↓ / Space / PageDown = next · → / ↑ / PageUp = previous
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = Array.from(document.querySelectorAll('.slide'));
+    this.stage = document.getElementById('deckStage');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.scale = 1;
+    this.lastWheel = 0;
+    this.decorate();
+    this.setupStageScale();
+    this.setupKeyboardNav();
+    this.setupTouchNav();
+    this.setupWheelNav();
+    const fromHash = parseInt((location.hash || '').replace('#', ''), 10);
+    this.showSlide(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+  }
+  /* add the hanko page seal + reveal order to each slide */
+  decorate() {
+    this.slides.forEach((s, i) => {
+      s.querySelectorAll('.reveal').forEach((el, k) => el.style.setProperty('--i', Math.min(k, 14)));
+      if (i > 0 && i < this.slides.length - 1) {
+        const seal = document.createElement('div');
+        seal.className = 'seal';
+        seal.textContent = toFa(i + 1);
+        s.appendChild(seal);
+      }
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      const x = (window.innerWidth - 1920 * f) / 2, y = (window.innerHeight - 1080 * f) / 2;
+      this.scale = f;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      if (this.slides[this.current] && this.slides[this.current].contains(document.getElementById('implWrap'))) drawImplicitArrow(f);
+    };
+    scale();
+    window.addEventListener('resize', scale);
+  }
+  setupKeyboardNav() {
+    document.addEventListener('keydown', e => {
+      if (e.target.isContentEditable) return;
+      const next = ['ArrowLeft', 'ArrowDown', 'PageDown', ' ', 'Enter'];
+      const prev = ['ArrowRight', 'ArrowUp', 'PageUp', 'Backspace'];
+      if (next.includes(e.key)) { e.preventDefault(); this.showSlide(this.current + 1); }
+      else if (prev.includes(e.key)) { e.preventDefault(); this.showSlide(this.current - 1); }
+      else if (e.key === 'Home') this.showSlide(0);
+      else if (e.key === 'End') this.showSlide(this.slides.length - 1);
+    });
+  }
+  setupTouchNav() {
+    let sx = 0, sy = 0;
+    document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) this.showSlide(this.current + (dx > 0 ? 1 : -1)); /* RTL swipe */
+    });
+  }
+  setupWheelNav() {
+    window.addEventListener('wheel', e => {
+      if (document.body.classList.contains('editing')) return;
+      const now = Date.now();
+      if (now - this.lastWheel < 800 || Math.abs(e.deltaY) < 25) return;
+      this.lastWheel = now;
+      this.showSlide(this.current + (e.deltaY > 0 ? 1 : -1));
+    }, { passive: true });
+  }
+  /* charts and counters run only on the first visit to a slide */
+  firstVisit(slide) {
+    if (slide.classList.contains('drawn')) return;
+    slide.classList.add('drawn');
+    const k = slide.querySelector('#kshotChart'); if (k) drawKshot(k);
+    const r = slide.querySelector('#ragChart'); if (r) drawRag(r);
+    const l = slide.querySelector('#learnChart'); if (l) drawLearning(l);
+    const a = slide.querySelector('#answerChart'); if (a) drawAnswers(a);
+    const c = slide.querySelector('.counter'); if (c) runCounter(c);
+    if (slide.querySelector('.dseg')) setDonut(slide);
+  }
+  showSlide(i) {
+    this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+    this.slides.forEach((s, k) => {
+      s.classList.toggle('active', k === this.current);
+      s.classList.toggle('visible', k === this.current);
+    });
+    const s = this.slides[this.current];
+    this.firstVisit(s);
+    if (s.contains(document.getElementById('implWrap'))) {
+      /* measure after fonts load and after the card's reveal motion has settled */
+      const go = () => drawImplicitArrow(this.scale);
+      clearTimeout(this.implTimer);
+      this.implTimer = setTimeout(() => (document.fonts ? document.fonts.ready.then(go) : go()), 1500);
+    }
+    this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (this.current + 1));
+  }
+}
+
+/* ===========================================
+   INLINE EDITING (press E or hover the top-left corner)
+   Ctrl+S downloads an edited copy of the deck.
+   =========================================== */
+const editor = {
+  isActive: false,
+  targets() { return document.querySelectorAll('.slide h1, .slide h2, .slide h3, .slide p, .slide li, .slide .chip, .slide .t, .slide .bx, .slide .d'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    this.targets().forEach(el => el.contentEditable = this.isActive ? 'true' : 'false');
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+  },
+  save() {
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    clone.querySelectorAll('.slide').forEach(s => s.classList.remove('active', 'visible', 'drawn'));
+    clone.querySelector('.slide').classList.add('active');
+    clone.querySelectorAll('.seal').forEach(el => el.remove());
+    ['kshotChart', 'ragChart', 'learnChart', 'answerChart', 'implSvg'].forEach(id => { const e = clone.querySelector('#' + id); if (e) e.innerHTML = ''; });
+    clone.querySelector('body').classList.remove('editing');
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'index.html'; a.click();
+  }
+};
+(function setupEditing() {
+  const hot = document.getElementById('editHotzone'), btn = document.getElementById('editToggle');
+  let hideT = null;
+  btn.addEventListener('click', () => editor.toggleEditMode());
+  hot.addEventListener('click', () => editor.toggleEditMode());
+  hot.addEventListener('mouseenter', () => { clearTimeout(hideT); btn.classList.add('show'); });
+  hot.addEventListener('mouseleave', () => { hideT = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400); });
+  btn.addEventListener('mouseenter', () => clearTimeout(hideT));
+  btn.addEventListener('mouseleave', () => { hideT = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400); });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'e' || e.key === 'E' || e.key === 'ث') && !e.target.isContentEditable) editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.save(); }
+  });
+})();
+
+window.deck = new SlidePresentation();
+</script>
+</body>
+</html>
